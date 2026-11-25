@@ -9,6 +9,11 @@
  * 第八回：幸福の筋トレ（docs/EXPERT_DEBATE_8.md）
  *   ・客席の笑顔さがし（しかめっ面の中から笑顔をさがす。受け入れてくれる顔に注意を向ける練習）
  *   ・心の五力（見分ける・言い直す・分ける・戻る・見つける）。遊ぶほどレベルが上がる
+ * 第十二回：遊びつくせる大喜利（docs/EXPERT_DEBATE_12.md）
+ *   ・口ぐせ抜き（文の札から、妖怪の口ぐせだけを抜く）。百鬼夜行の演目にも
+ *   ・ふたりで対決（上手と下手で、同じボケの妖怪を早押し。点数は残さない）
+ *   ・あなたのボケ（ネタが3本以上あれば、妖怪当てにときどき自分のボケが出る）
+ *   ・免状16枚（隠し免状あり。連続記録は使わない）
  * 点数は自己ベストだけ。連続記録なし。3回続けたら、一度だけひと休みの声かけ。
  */
 (function () {
@@ -49,6 +54,11 @@
       g.eye = g.eye || {};
       g.egao = Object.assign({ plays: 0, best: 0 }, g.egao);
       g.power = Object.assign({ miwake: 0, iinaoshi: 0, wakeru: 0, modoru: 0, mitsukeru: 0 }, g.power);
+      g.kuse = Object.assign({ plays: 0, best: 0 }, g.kuse);
+      g.duo = Object.assign({ plays: 0 }, g.duo);
+      if (typeof g.ownHits !== 'number') g.ownHits = 0;
+      g.badges = g.badges || {};
+      if (!Array.isArray(g.run.days)) g.run.days = [];
       return g;
     }
     // 心の五力：練習の積み重ねでレベルが上がる（4・16・36・64……回で次のレベル）
@@ -70,9 +80,46 @@
     function gainHtml() {
       if (!GM || !GM.gain) return '';
       const items = G.powers.filter(P => GM.gain[P.id]).map(P => `<li><b>${esc(P.name)}</b> +${GM.gain[P.id]}</li>`);
-      return items.length ? `<div class="gr-gain"><p class="gr-gain-k">今日きたえた力</p><ul>${items.join('')}</ul></div>` : '';
+      const got = checkBadges();
+      if (got.length) setTimeout(() => Sfx.chime(), 400);
+      return (items.length ? `<div class="gr-gain"><p class="gr-gain-k">今日きたえた力</p><ul>${items.join('')}</ul></div>` : '')
+        + (got.length ? `<div class="gr-badge"><p class="gr-badge-k">免状を授かりました</p><ul>${got.map(b => `<li><span class="bd-seal" aria-hidden="true">免</span><b>${esc(b.name)}</b><small>${esc(b.desc)}</small></li>`).join('')}</ul></div>` : '');
     }
     const mark = k => { if (K.mark) K.mark(k); };
+
+    // ============ 免状（集める目標。通算で数え、連続記録は使わない） ============
+    const BADGES = [
+      { id: 'hatsu', name: 'はじめての高座', desc: '大喜利のどれかを遊ぶ', test: g => g.quiz.plays + g.hiroi.plays + g.sort.plays + g.run.plays + g.egao.plays + g.kuse.plays + g.duo.plays > 0 },
+      { id: 'zenmon', name: '全問正解', desc: '妖怪当てで10問すべて正解', test: g => g.quiz.perfect > 0 },
+      { id: 'shinuchi', name: '真打昇進', desc: '妖怪当ての「真打」をひらく', test: g => (g.quiz.levelBest.zenza || 0) >= 1600 },
+      { id: 'meijin', name: '名人の看板', desc: '妖怪当ての「名人」をひらく', test: g => (g.quiz.levelBest.shinuchi || 0) >= 1800 },
+      { id: 'hyakki', name: '百鬼を見送る', desc: '百鬼夜行を越える', test: g => g.run.clears > 0 },
+      { id: 'mukizu', name: '無傷の一夜', desc: '提灯をひとつも失わずに百鬼夜行を越える', test: g => g.run.perfect > 0 },
+      { id: 'nanaya', name: '七夜通い', desc: '今夜の百鬼夜行に挑んだ夜が、通算7日', test: g => g.run.days.length >= 7 },
+      { id: 'egao', name: '客席の味方', desc: '笑顔さがしで2000点', test: g => g.egao.best >= 2000 },
+      { id: 'shiwake', name: '仕分け名人', desc: '事実か考えかで2500点', test: g => g.sort.best >= 2500 },
+      { id: 'ironashi', name: '色なしの目', desc: 'いまひろい（いろなし）で1000点', test: g => g.hiroi.bestNeutral >= 1000 },
+      { id: 'kuse', name: '口ぐせ抜きの達人', desc: '口ぐせ抜きで2000点', test: g => g.kuse.best >= 2000 },
+      { id: 'duo', name: '掛け合い', desc: 'ふたりで対決を遊ぶ', test: g => g.duo.plays > 0 },
+      { id: 'jibun', name: '自分のボケも見破る', desc: '妖怪当てで、自分のボケの正体を当てる', hidden: true, test: g => g.ownHits > 0 },
+      { id: 'kaiden', name: '免許皆伝', desc: '見分けの星★3の妖怪が、ひとつ', test: () => DIST.some(y => stars(y.id) >= 3) },
+      { id: 'mekiki', name: '十二体の目利き', desc: '12体すべての妖怪で、見分けの星★1以上', hidden: true, test: () => DIST.every(y => stars(y.id) >= 1) },
+      { id: 'kinniku', name: '心の筋肉', desc: '心の五力のどれかがLv.5', hidden: true, test: g => G.powers.some(P => lvOf(g.power[P.id]) >= 5) }
+    ];
+    function checkBadges() {
+      const g = gs(); const got = [];
+      BADGES.forEach(b => { if (!g.badges[b.id] && b.test(g)) { g.badges[b.id] = today(); got.push(b); } });
+      if (got.length) K.save();
+      return got;
+    }
+    function badgeBoard(g) {
+      const n = BADGES.filter(b => g.badges[b.id]).length;
+      return `<section class="badge-board" aria-labelledby="bd-h">
+        <h2 id="bd-h" class="sec-title"><span>免状 ${n}/${BADGES.length}</span></h2>
+        <ul class="badge-grid">${BADGES.map(b => { const got = !!g.badges[b.id]; const show = got || !b.hidden;
+          return `<li class="mj${got ? ' got' : ''}"><span class="bd-seal" aria-hidden="true">${got ? '免' : '？'}</span><b>${show ? esc(b.name) : '？？？'}</b><small>${show ? esc(b.desc) : '隠し免状'}</small></li>`; }).join('')}</ul>
+      </section>`;
+    }
 
     // ============ 客席の顔（笑顔さがし） ============
     const SKIN = ['#f3d2b3', '#e8bf98', '#d9a77f', '#f6dcc6', '#c99572'];
@@ -108,6 +155,7 @@
     // ============ 大喜利（入口） ============
     VIEWS.ogiri = function () {
       const g = gs();
+      checkBadges();
       const S = K.state();
       const legends = S.legends || {};
       const todayRec = g.run.daily && g.run.daily.date === today() ? g.run.daily : null;
@@ -119,7 +167,7 @@
         <div class="run-parade" aria-hidden="true">${parade.map(id => `<span>${A.yokai(id, 'smug')}</span>`).join('')}</div>
         <p class="run-k">毎日かわる、一夜の挑戦</p>
         <h2 id="run-h" class="run-name">今夜の百鬼夜行</h2>
-        <p class="run-desc">妖怪当て・言い直し・事実か考えか・いまひろい・笑顔さがしの5つから4演目を、毎回ちがう順番で。演目のあいだに「芸の札」を一枚選び、大トリで百鬼の行列を見送ります。提灯は3つ。約5分。</p>
+        <p class="run-desc">妖怪当て・言い直し・事実か考えか・いまひろい・笑顔さがし・口ぐせ抜きの6つから4演目を、毎回ちがう順番で。演目のあいだに「芸の札」を一枚選び、大トリで百鬼の行列を見送ります。提灯は3つ。約5分。</p>
         <p class="run-stat">${todayRec ? `今夜の記録 <strong>${todayRec.best}</strong>点` : '今夜はまだ挑んでいません'}・自己ベスト ${g.run.best}点・越えた夜 ${g.run.clears}回</p>
         <div class="btn-col run-btns">
           <button class="btn btn-run" data-act="runStart" data-daily="1">今夜の百鬼夜行に挑む</button>
@@ -178,6 +226,28 @@
         </div>
         <div class="gc-foot"><button class="btn btn-small btn-primary" data-act="sortStart">はじめる</button></div>
       </section>
+
+      <section class="game-card game-card-kuse" aria-labelledby="gk-h">
+        <div class="gc-art gc-art-kuse" aria-hidden="true"><span class="ku-mini">どうせ</span><span class="ku-mini plain">明日は</span><span class="ku-mini">全部</span></div>
+        <div class="gc-body">
+          <h3 id="gk-h" class="gc-name">口ぐせ抜き</h3>
+          <p class="gc-desc">文をことばの札に分けて並べます。「どうせ」「全部」「〜すべき」……妖怪の口ぐせの札だけを抜くと、言い直しが出てきます。${G.kuseSec}秒。</p>
+          <p class="gc-stat">自己ベスト <strong>${g.kuse.best}</strong>点・遊んだ ${g.kuse.plays}回</p>
+        </div>
+        <div class="gc-foot"><button class="btn btn-small btn-primary" data-act="kuseStart">はじめる</button></div>
+      </section>
+
+      <section class="game-card game-card-duo" aria-labelledby="gd-h">
+        <div class="gc-art gc-art-duo" aria-hidden="true"><span class="duo-mini top">上手</span><span class="duo-mini">下手</span></div>
+        <div class="gc-body">
+          <h3 id="gd-h" class="gc-name">ふたりで対決</h3>
+          <p class="gc-desc">一台のスマホを、ふたりで向かい合って。同じボケの妖怪を、先に当てたほうが一本。先に5本。家族や友だちと。</p>
+          <p class="gc-stat">遊んだ ${g.duo.plays}回（点数は残りません）</p>
+        </div>
+        <div class="gc-foot"><button class="btn btn-small btn-primary" data-act="duoStart">はじめる</button></div>
+      </section>
+
+      ${badgeBoard(g)}
 
       <section class="eye-board" aria-labelledby="eye-h">
         <h2 id="eye-h" class="sec-title"><span>見分けの星</span></h2>
@@ -270,8 +340,15 @@
       for (const x of w) { r -= x.w; if (r <= 0) { yid = x.id; break; } }
       return rpick(NT.LIST.filter(n => n.y === yid));
     }
+    // ネタ帳の自分のボケ（妖怪当てだけに、ときどき混ぜる。対決では出さない）
+    function ownNeta() {
+      const ids = new Set(DIST.map(y => y.id));
+      return (K.state().scripts || []).filter(sc => !sc.sample && sc.thought && sc.yokai && ids.has(sc.yokai[0]))
+        .map(sc => ({ id: 'own-' + sc.id, y: sc.yokai[0], thought: sc.thought, own: true }));
+    }
     function makeQ(type, opt) {
-      const n = opt.yid ? rpick(NT.LIST.filter(x => x.y === opt.yid)) : weightedNeta(opt.focus);
+      let n = opt.yid ? rpick(NT.LIST.filter(x => x.y === opt.yid)) : weightedNeta(opt.focus);
+      if (type === 'yokai' && !opt.yid && !opt.noOwn) { const own = ownNeta(); if (own.length >= 3 && rnd() < 0.3) n = rpick(own); }
       if (type === 'tk') {
         const correct = n.tk[0].id;
         const exclude = new Set(n.tk.map(t => t.id).concat(D.yokaiById[n.y].weak));
@@ -303,7 +380,7 @@
       </div>`;
     }
     function renderQ(q) {
-      $('#qKind').textContent = q.type === 'yokai' ? 'このボケは、だれのしわざ？' : q.type === 'tk' ? 'このボケに、いちばん効くツッコミは？' : 'いちばん良い「言い直し」は？';
+      $('#qKind').textContent = q.type === 'yokai' ? (q.n.own ? 'あなたのボケ！ だれのしわざ？' : 'このボケは、だれのしわざ？') : q.type === 'tk' ? 'このボケに、いちばん効くツッコミは？' : 'いちばん良い「言い直し」は？';
       const b = $('#qBubble');
       b.innerHTML = `<span>「${esc(q.n.thought)}」</span>`;
       b.classList.remove('in'); void b.offsetWidth; b.classList.add('in');
@@ -384,6 +461,7 @@
         if (q.type === 'yokai') eyeRecord(q.n.y, ok);
         if (ok) {
           power(q.type === 're' ? 'iinaoshi' : 'miwake');
+          if (q.n.own) gs().ownHits += 1;
           combo += 1; res.correct += 1; res.maxCombo = Math.max(res.maxCombo, combo);
           const pts = Math.round((100 + Math.round(ans.left * 100) + Math.min(100, (combo - 1) * 20)) * perkMul());
           addScore(pts); goodBurst(pts, combo);
@@ -694,6 +772,172 @@
       return res;
     }
 
+    // ============ ミニゲーム：口ぐせ抜き ============
+    // 文をことばの札に分けて並べ、妖怪の口ぐせの札だけを抜く。全部抜くと、どの妖怪の口ぐせかと、言い直しが出る
+    async function playKuse(opt) {
+      $('#gMain').innerHTML = `<div class="kuse-wrap">
+        <p class="kuse-guide">妖怪の口ぐせの札を、ぜんぶ抜いて</p>
+        <div class="kuse-card"><div class="ku-chips" id="kuChips"></div></div>
+        <div class="kuse-fb" id="kuFb" aria-live="polite"></div>
+        <div class="q-timer" aria-hidden="true"><i id="kuTimer"></i></div>
+      </div>`;
+      const res = { done: 0, wrong: 0, maxCombo: 0, dead: false };
+      let combo = 0;
+      if (GM) GM.stageForgiven = false;
+      const deck = shuffle(G.kuse.slice());
+      const t0 = performance.now();
+      const timeUp = () => opt.sec && performance.now() - t0 >= opt.sec * 1000;
+      for (let i = 0; ; i++) {
+        if (!alive()) return null;
+        if (opt.n && i >= opt.n) break;
+        if (timeUp()) break;
+        const k = deck[i % deck.length];
+        const segs = k.s.split('/').map(x => ({ t: x.replace(/^\*|\*$/g, ''), kuse: /^\*.+\*$/.test(x) }));
+        let left = segs.filter(x => x.kuse).length;
+        const chips = $('#kuChips');
+        chips.innerHTML = segs.map(x => `<button class="ku-chip" data-k="${x.kuse ? 1 : 0}">${esc(x.t)}</button>`).join('');
+        chips.classList.remove('in'); void chips.offsetWidth; chips.classList.add('in');
+        const fb = $('#kuFb'); fb.className = 'kuse-fb'; fb.innerHTML = `<span class="ku-left">口ぐせ あと <b id="kuLeft">${left}</b></span>`;
+        setInfo(opt.n ? (i + 1) + '/' + opt.n : '残り ' + Math.max(0, Math.ceil(opt.sec - (performance.now() - t0) / 1000)) + '秒');
+        const g0 = performance.now();
+        const outcome = await new Promise(resolve => {
+          let done = false;
+          const finish = v => { if (done) return; done = true; chips.removeEventListener('click', on); resolve(v); };
+          const on = e => {
+            const b = e.target.closest('.ku-chip'); if (!b || b.disabled || done) return;
+            if (b.dataset.k === '1') {
+              b.disabled = true; b.classList.add('out');
+              combo += 1; res.maxCombo = Math.max(res.maxCombo, combo);
+              power('miwake');
+              const pts = Math.round((50 + Math.min(60, (combo - 1) * 8)) * perkMul());
+              addScore(pts); Sfx.combo(combo); buzz(10);
+              left -= 1; const l = $('#kuLeft'); if (l) l.textContent = left;
+              if (left === 0) finish('clear');
+            } else {
+              b.classList.remove('nope'); void b.offsetWidth; b.classList.add('nope');
+              combo = 0; res.wrong += 1;
+              Sfx.pop(); shake();
+              flashMsg('それは、ふつうのことば', 'bad');
+              miss();
+              if (dead()) finish('dead');
+            }
+          };
+          chips.addEventListener('click', on);
+          if (GM) GM.cleanup.push(() => chips.removeEventListener('click', on));
+          const tick = () => {
+            if (!alive() || done) return;
+            const lt = opt.perCard ? Math.max(0, 1 - (performance.now() - g0) / (opt.perCard * 1000)) : Math.max(0, 1 - (performance.now() - t0) / (opt.sec * 1000));
+            const bar = $('#kuTimer'); if (bar) { bar.style.width = (lt * 100) + '%'; bar.classList.toggle('low', lt < 0.3); }
+            if (lt <= 0) { finish(opt.perCard ? 'timeout' : 'timeup'); return; }
+            if (!opt.perCard) setInfo('残り ' + Math.max(0, Math.ceil(opt.sec - (performance.now() - t0) / 1000)) + '秒');
+            GM.raf = requestAnimationFrame(tick);
+          };
+          GM.raf = requestAnimationFrame(tick);
+        });
+        if (!alive()) return null;
+        if (outcome === 'timeup') break;
+        if (outcome === 'dead') { res.dead = true; await wait(1300); return res; }
+        if (outcome === 'timeout') {
+          combo = 0;
+          $$('#kuChips .ku-chip[data-k="1"]:not(.out)').forEach(b => b.classList.add('reveal'));
+          miss();
+          if (dead()) { res.dead = true; await wait(1300); return res; }
+        } else {
+          res.done += 1;
+          const quick = Math.max(0, 1 - (performance.now() - g0) / 8000);
+          if (quick > 0) addScore(Math.round(quick * 60 * perkMul()));
+        }
+        $$('#kuChips .ku-chip').forEach(b => { b.disabled = true; });
+        const y = D.yokaiById[k.y];
+        fb.className = 'kuse-fb reveal ' + (outcome === 'clear' ? 'good' : 'bad');
+        fb.innerHTML = `<span class="ku-y">${A.yokai(y.id, outcome === 'clear' ? 'meek' : 'smug')}</span><span class="ku-yt"><b>${esc(y.name)}</b>の口ぐせでした<span class="ku-fix">「${esc(k.fix)}」</span></span>`;
+        await wait(reduceMotion() ? 600 : outcome === 'clear' ? 1700 : 2400);
+      }
+      return res;
+    }
+
+    // ============ ミニゲーム：ふたりで対決（上手と下手） ============
+    function duoSide(side, q) {
+      const y = n => D.yokaiById[n];
+      return `<div class="duo-side side${side}" data-side="${side}">
+        <div class="duo-head"><b>${side === 0 ? '上手（かみて）' : '下手（しもて）'}</b><span class="duo-pts" id="duoP${side}"></span></div>
+        <div class="duo-q">「${esc(q.n.thought)}」</div>
+        <div class="duo-ch">${q.choices.map(id => `<button class="duo-choice" data-side="${side}" data-id="${id}">${A.yokai(id, 'norm')}<span>${esc(y(id).name)}</span></button>`).join('')}</div>
+      </div>`;
+    }
+    async function playDuo() {
+      const pts = [0, 0];
+      const WIN = 5;
+      let round = 0;
+      while (pts[0] < WIN && pts[1] < WIN) {
+        if (!alive()) return null;
+        round += 1;
+        const q = makeQ('yokai', { choices: 4, confuse: round > 3, noOwn: true });
+        $('#gMain').innerHTML = `<div class="duo" id="duo">${duoSide(0, q)}<div class="duo-mid" id="duoMid">第${round}問・先に${WIN}本</div>${duoSide(1, q)}</div>`;
+        const show = () => { [0, 1].forEach(i => { const e = $('#duoP' + i); if (e) e.textContent = '●'.repeat(pts[i]) + '○'.repeat(WIN - pts[i]); }); };
+        show();
+        setInfo('第' + round + '問');
+        const root = $('#duo');
+        const win = await new Promise(resolve => {
+          const locked = [false, false]; let done = false;
+          const on = e => {
+            const b = e.target.closest('.duo-choice'); if (!b || done) return;
+            const side = +b.dataset.side; if (locked[side]) return;
+            if (b.dataset.id === q.answer) { done = true; root.removeEventListener('click', on); resolve(side); return; }
+            locked[side] = true; b.classList.add('wrong');
+            const el = $('.duo-side.side' + side); if (el) el.classList.add('locked');
+            Sfx.pop(); buzz(20);
+            if (locked[0] && locked[1]) { done = true; root.removeEventListener('click', on); resolve(-1); }
+          };
+          root.addEventListener('click', on);
+          if (GM) GM.cleanup.push(() => root.removeEventListener('click', on));
+        });
+        if (!alive()) return null;
+        $$('.duo-choice').forEach(b => { b.disabled = true; if (b.dataset.id === q.answer) b.classList.add('right'); });
+        const y = D.yokaiById[q.answer];
+        if (win >= 0) { pts[win] += 1; Sfx.harisen(); buzz([20, 30, 20]); const s2 = $('.duo-side.side' + win); if (s2) s2.classList.add('won'); }
+        show();
+        const mid = $('#duoMid');
+        mid.innerHTML = `${win === 0 ? '上手が一本！' : win === 1 ? '下手が一本！' : 'どちらもお手つき'}<small>${esc(y.name)}：${esc(y.sign)}</small>`;
+        mid.classList.add('call');
+        await wait(reduceMotion() ? 800 : 2000);
+      }
+      return pts;
+    }
+    async function startDuo() {
+      rnd = Math.random;
+      openOverlay('game-duo', 'ふたりで対決', {});
+      const sc = $('#gScore'); if (sc) sc.textContent = '';
+      $('#gMain').innerHTML = `<div class="duo-intro">
+        <p class="duo-intro-k">一台を、ふたりで</p>
+        <h2 class="duo-intro-t">上手（かみて）と下手（しもて）</h2>
+        <p>スマホを机に置いて、ふたりで向かい合ってください。画面の上半分が上手、下半分が下手。同じボケが出たら、<strong>先に正しい妖怪をタップしたほうが一本</strong>。まちがえると、その問題はお手つきです。先に5本取ったほうの勝ち。</p>
+        <p class="muted small">点数は残りません。自分のネタ帳のボケは出ません。</p>
+        <button class="btn btn-primary btn-block" id="duoGo">はじめる</button>
+      </div>`;
+      await new Promise(r => { const b = $('#duoGo'); if (b) b.addEventListener('click', r, { once: true }); });
+      if (!alive()) return;
+      Sfx.hyoshigi();
+      const pts = await playDuo();
+      if (!pts || !GM) return;
+      const g = gs(); g.duo.plays += 1;
+      addXP(D.XP.game);
+      K.save(); mark('game:duo');
+      Sfx.applause();
+      setInfo('');
+      const w = pts[0] > pts[1] ? '上手' : '下手';
+      const l = pts[0] > pts[1] ? '下手' : '上手';
+      $('#gMain').innerHTML = `<div class="game-result">
+        <p class="gr-k">${w}の勝ち！</p>
+        <p class="gr-score">${Math.max(...pts)}<small>対</small>${Math.min(...pts)}</p>
+        <p class="gr-note">${l}も、ナイスツッコミでした。「それはイツモ入道だ！」と言い合えたら、もう考えのクセは見えています。</p>
+        ${gainHtml()}
+        <div class="btn-col"><button class="btn btn-primary" data-act="duoStart">もう一番</button><button class="btn btn-ghost" data-act="gameQuit">大喜利にもどる</button></div>
+      </div>`;
+      GM.alive = false;
+    }
+    ACT.duoStart = () => startDuo();
+
     // ============ ミニゲーム：大トリ「百鬼夜行」 ============
     async function playBoss() {
       const n = 12;
@@ -743,12 +987,12 @@
     }
 
     // ============ 百鬼夜行（ラン） ============
-    const STAGE_NAME = { quiz: '妖怪当て', re: '言い直し', sort: '事実か考えか', hiroi: 'いまひろい', egao: '笑顔さがし', boss: '大トリ・百鬼夜行' };
+    const STAGE_NAME = { quiz: '妖怪当て', re: '言い直し', sort: '事実か考えか', hiroi: 'いまひろい', egao: '笑顔さがし', kuse: '口ぐせ抜き', boss: '大トリ・百鬼夜行' };
     async function stageIntro(i, kind) {
       const label = kind === 'boss' ? '大トリ' : ['一夜目', '二夜目', '三夜目', '四夜目'][i];
       $('#gMain').innerHTML = `<div class="stage-intro${kind === 'boss' ? ' boss' : ''}">
         <p class="si-k">${label}</p><h2 class="si-name">${esc(STAGE_NAME[kind])}</h2>
-        <p class="si-d">${kind === 'boss' ? '百鬼の行列が、やってきます。一体ずつ、正体を見破って見送りましょう。' : kind === 'hiroi' ? 'いまを拾えばクリア。考えをつかんでも提灯は消えません。' : kind === 'egao' ? 'しかめっ面の客席から、笑顔をひとり。見落とすと、提灯がひとつ消えます。' : 'まちがえると、提灯がひとつ消えます。'}</p>
+        <p class="si-d">${kind === 'boss' ? '百鬼の行列が、やってきます。一体ずつ、正体を見破って見送りましょう。' : kind === 'hiroi' ? 'いまを拾えばクリア。考えをつかんでも提灯は消えません。' : kind === 'egao' ? 'しかめっ面の客席から、笑顔をひとり。見落とすと、提灯がひとつ消えます。' : kind === 'kuse' ? '妖怪の口ぐせの札だけを抜きます。ふつうのことばを抜くと、提灯がひとつ消えます。' : 'まちがえると、提灯がひとつ消えます。'}</p>
       </div>`;
       Sfx.hyoshigi();
       await wait(reduceMotion() ? 400 : 1700);
@@ -785,7 +1029,7 @@
       openOverlay('game-run', daily ? '今夜の百鬼夜行' : '百鬼夜行', { lanterns: 3, run: true });
       rnd = rndKeep;
       GM.daily = daily;
-      const order = shuffle(['quiz', 're', 'sort', 'hiroi', 'egao']).slice(0, 4);
+      const order = shuffle(['quiz', 're', 'sort', 'hiroi', 'egao', 'kuse']).slice(0, 4);
       const log = [];
       for (let i = 0; i < order.length; i++) {
         await stageIntro(i, order[i]);
@@ -795,6 +1039,7 @@
         else if (order[i] === 're') r = await playQuiz({ n: 3, choices: 3, sec: 12, types: ['re'], label: '言い直し', auto: true });
         else if (order[i] === 'sort') r = await playSort({ n: 8, perCard: Math.max(3.5, 5.5 - i * 0.5) });
         else if (order[i] === 'egao') r = await playEgao({ rounds: 8, start: 2 + i * 2, perGrid: Math.max(3, 4.5 - i * 0.4) });
+        else if (order[i] === 'kuse') r = await playKuse({ n: 4, perCard: Math.max(6, 9 - i) });
         else {
           r = await playHiroi({ sec: 20, goal: 6 + i, neutral: i >= 1, fuku: true, body: true, split: true });
           if (r && !r.cleared) { miss(); await wait(900); }
@@ -822,6 +1067,7 @@
       if (GM.daily) {
         const d = g.run.daily && g.run.daily.date === today() ? g.run.daily : { date: today(), best: 0, tries: 0 };
         d.best = Math.max(d.best, GM.score); d.tries = (d.tries || 0) + 1;
+        if (!g.run.days.includes(today())) { g.run.days.push(today()); if (g.run.days.length > 400) g.run.days.shift(); }
         g.run.daily = d;
       }
       const up = addXP(cleared ? 10 : D.XP.game);
@@ -989,6 +1235,38 @@
       GM.alive = false;
     }
     ACT.egaoStart = () => startEgao();
+
+    // ============ 単品：口ぐせ抜き ============
+    async function startKuse() {
+      rnd = Math.random;
+      openOverlay('game-kuse', '口ぐせ抜き', {});
+      Sfx.hyoshigi();
+      await wait(reduceMotion() ? 50 : 500);
+      if (!alive()) return;
+      const r = await playKuse({ sec: G.kuseSec });
+      if (!r || !GM) return;
+      const g = gs();
+      const prevBest = g.kuse.best;
+      g.kuse.plays += 1;
+      g.kuse.best = Math.max(prevBest, GM.score);
+      const up = addXP(D.XP.game);
+      K.save();
+      mark('game:kuse');
+      Sfx.bell();
+      setInfo('');
+      $('#gMain').innerHTML = `<div class="game-result">
+        <p class="gr-k">そこまで！</p>
+        <p class="gr-score">${GM.score}<small>点</small></p>
+        ${GM.score > prevBest ? '<p class="gr-best">自己ベスト更新！</p>' : `<p class="gr-sub">自己ベスト ${g.kuse.best}点</p>`}
+        <dl class="gr-stats"><div><dt>抜いた文</dt><dd>${r.done}</dd></div><div><dt>お手つき</dt><dd>${r.wrong}</dd></div><div><dt>最大コンボ</dt><dd>${r.maxCombo}</dd></div></dl>
+        <p class="gr-note">口ぐせに気づけると、頭の中で同じことばが出たときに「あ、また来た」と見分けやすくなります。</p>
+        ${gainHtml()}
+        ${up ? `<p class="xp-gain"><strong>${esc(up)}に昇進しました</strong></p>` : ''}
+        <div class="btn-col"><button class="btn btn-primary" data-act="kuseStart">もう一度</button><button class="btn btn-ghost" data-act="gameQuit">大喜利にもどる</button></div>
+      </div>`;
+      GM.alive = false;
+    }
+    ACT.kuseStart = () => startKuse();
 
     document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('#game-root').childElementCount && !document.querySelector('#sheet-root .sheet-wrap')) ACT.gameQuit(); });
     window.addEventListener('hashchange', () => { if ($('#game-root').childElementCount) closeOverlay(); });

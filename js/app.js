@@ -624,7 +624,7 @@
         <li><a class="act act-ogiri" href="#ogiri">
           <span class="act-no">五</span>
           <span class="act-body"><span class="act-name">大喜利<em class="badge badge-game">ゲーム</em></span>
-          <span class="act-desc">今夜の百鬼夜行、妖怪当て、いまひろい、事実か考えか。遊びながら、ツッコミと注意をきたえる</span></span>
+          <span class="act-desc">今夜の百鬼夜行、妖怪当て、口ぐせ抜き、笑顔さがし、ふたりで対決。遊びながら、ツッコミと注意をきたえる</span></span>
           <span class="act-art">${A.yokai('raiju', 'happy', { silhouette: !(S.legends && S.legends.raiju), cls: S.legends && S.legends.raiju ? 'is-legend' : '' })}</span>
         </a></li>
         <li><a class="act act-sub" href="#zukan">

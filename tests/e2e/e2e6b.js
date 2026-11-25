@@ -38,6 +38,8 @@ const KEY = 'kokoro-yose.v1';
           const isTk = !isRe && document.querySelector('#qChoices').classList.contains('tk');
           return { s: 'q', ans: isRe ? 'ok' : isTk ? n.tk[0].id : n.y, ids, boss: !!m.querySelector('.boss-wrap') };
         }
+        if (m.querySelector('#kuChips .ku-chip[data-k="1"]:not(.out):not([disabled])') && !m.querySelector('#kuFb.reveal')) return { s: 'kuse' };
+        if (m.querySelector('#kuChips')) return { s: 'wait' };
         if (m.querySelector('#egGrid .eg-face') && !m.querySelector('#egGrid .eg-face.hit, #egGrid .eg-face.miss, #egGrid .eg-face.reveal')) return { s: 'egao' };
         const sc = m.querySelector('#sCard.in:not(.out-left):not(.out-right)');
         if (sc && sc.textContent) return { s: 'sort', ans: window.KY_DATA.GAME.facts.includes(sc.textContent) ? 'fact' : 'thought' };
@@ -84,6 +86,16 @@ const KEY = 'kokoro-yose.v1';
           if (info.mistakes === 1) info.lanAfterMistake = await p.evaluate(() => [document.querySelectorAll('#gLan .lan:not(.off)').length, document.querySelectorAll('#gLan .lan.off').length]);
         }
         await p.waitForTimeout(150); continue;
+      }
+      if (st.s === 'kuse') {
+        if (!info.shots.kuse) { info.shots.kuse = 1; await p.screenshot({ path: path.join(OUT, shotPrefix + '-kuse.png') }); }
+        await p.click(wantWrong ? '#kuChips .ku-chip[data-k="0"]:not([disabled])' : '#kuChips .ku-chip[data-k="1"]:not(.out):not([disabled])').catch(() => {});
+        if (wantWrong) {
+          info.mistakes++;
+          await p.waitForTimeout(250);
+          if (info.mistakes === 1) info.lanAfterMistake = await p.evaluate(() => [document.querySelectorAll('#gLan .lan:not(.off)').length, document.querySelectorAll('#gLan .lan.off').length]);
+        }
+        await p.waitForTimeout(120); continue;
       }
       if (st.s === 'egao') {
         if (!info.shots.egao) { info.shots.egao = 1; await p.screenshot({ path: path.join(OUT, shotPrefix + '-egao.png') }); }
