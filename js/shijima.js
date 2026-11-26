@@ -94,7 +94,7 @@
       halt(); Voice.stop();
       RUN = null;
       const root = $('#shijima-root'); if (root) root.innerHTML = '';
-      if (!document.querySelector('#sheet-root .sheet-wrap') && !['stage-root', 'calm-root', 'game-root', 'hanashi-root'].some(id => { const e = document.getElementById(id); return e && e.childElementCount; })) document.body.classList.remove('no-scroll');
+      if (!document.querySelector('#sheet-root .sheet-wrap') && !K.overlayOpen()) document.body.classList.remove('no-scroll');
     }
     function setProg(sec) {
       const p = $('#sjProg'); if (!p) return;

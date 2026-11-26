@@ -312,7 +312,7 @@
       RUN = null;
       const root = $('#calm-root');
       if (root) root.innerHTML = '';
-      if (!document.querySelector('#sheet-root .sheet-wrap') && !$('#stage-root').childElementCount) document.body.classList.remove('no-scroll');
+      if (!document.querySelector('#sheet-root .sheet-wrap') && !K.overlayOpen()) document.body.classList.remove('no-scroll');
     }
     function pushPart() {
       if (!RUN || !RUN.opts.set || RUN.part.pushed) return;

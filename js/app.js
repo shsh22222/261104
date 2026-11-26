@@ -43,7 +43,9 @@
       game: { quiz: { plays: 0, best: 0, perfect: 0, levelBest: {} }, hiroi: { plays: 0, best: 0, bestNeutral: 0 }, sort: { plays: 0, best: 0 }, run: { plays: 0, best: 0, clears: 0, perfect: 0, daily: {} }, eye: {} },
       legends: {}, golden: {},
       hanashi: { stories: [], okashi: [], draft: null },
-      shijima: { sessions: [], breaths: {}, totalBreaths: 0 }
+      shijima: { sessions: [], breaths: {}, totalBreaths: 0 },
+      moso: { days: {}, kaze: [], total: 0 },
+      shinan: { sessions: [] }
     };
   }
   let S = fresh();
@@ -65,7 +67,7 @@
     p = migrate(p);
     const f = fresh();
     const out = Object.assign(f, p);
-    ['profile', 'nagame', 'fuku', 'game', 'hanashi', 'shijima'].forEach(k => { out[k] = Object.assign(fresh()[k], p[k] || {}); });
+    ['profile', 'nagame', 'fuku', 'game', 'hanashi', 'shijima', 'moso', 'shinan'].forEach(k => { out[k] = Object.assign(fresh()[k], p[k] || {}); });
     ['scripts', 'omikuji', 'myActions', 'prophecies'].forEach(k => { if (!Array.isArray(out[k])) out[k] = []; });
     ['yokai', 'legends', 'golden', 'netaSeen'].forEach(k => { if (!out[k] || typeof out[k] !== 'object') out[k] = {}; });
     if (typeof out.xp !== 'number') out.xp = 0;
@@ -369,7 +371,7 @@
   }
   function closeAllSheets() { while (sheets.length) closeSheet(); }
   function overlayOpen() {
-    return ['stage-root', 'calm-root', 'game-root', 'hanashi-root', 'shijima-root'].some(id => { const el = document.getElementById(id); return !!(el && el.childElementCount); });
+    return ['stage-root', 'calm-root', 'game-root', 'hanashi-root', 'shijima-root', 'moso-root', 'shinan-root'].some(id => { const el = document.getElementById(id); return !!(el && el.childElementCount); });
   }
   function confirmSheet(msg, yesLabel, onYes) {
     openSheet(`<div class="confirm"><p class="confirm-msg">${esc(msg)}</p>
@@ -500,7 +502,7 @@
     v.innerHTML = VIEWS[name]();
     v.dataset.view = name;
     $$('[data-tab]').forEach(t => {
-      const on = t.dataset.tab === name || (name === 'manzai' && t.dataset.tab === 'home') || (name === 'omikuji' && t.dataset.tab === 'home') || (name === 'mochineta' && t.dataset.tab === 'neta') || ((name === 'hanashi' || name === 'shijima') && t.dataset.tab === 'home');
+      const on = t.dataset.tab === name || (name === 'manzai' && t.dataset.tab === 'home') || (name === 'omikuji' && t.dataset.tab === 'home') || (name === 'mochineta' && t.dataset.tab === 'neta') || (['hanashi', 'shijima', 'moso', 'shinan'].includes(name) && t.dataset.tab === 'home');
       t.classList.toggle('is-active', on);
       if (on) t.setAttribute('aria-current', 'page'); else t.removeAttribute('aria-current');
     });
@@ -565,7 +567,7 @@
     ${draft ? '<button class="resume-draft" data-act="startManzai"><span>書きかけのネタがあります</span><b>続きから</b></button>' : ''}
     <section class="seat-pick" aria-labelledby="seat-h">
       <div class="seat-head"><h2 id="seat-h" class="seat-q">いま、頭の中は？</h2>
-        ${CORE.openHitoiki ? '<button class="hitoiki-btn" data-act="sjStart" data-id="hitoiki"><b>まず、ひと呼吸</b><small>10秒</small></button>' : ''}</div>
+        <div class="seat-pills">${CORE.openHitoiki ? '<button class="hitoiki-btn" data-act="sjStart" data-id="hitoiki"><b>まず、ひと呼吸</b><small>10秒</small></button>' : ''}${CORE.mosoToday ? `<button class="moso-pill" data-act="msNote"><b>あ、妄想</b><small>${CORE.mosoToday() ? '今日 ' + CORE.mosoToday() : 'タップ'}</small></button>` : ''}</div></div>
       <div class="seat-btns">
         <button class="seat seat-tsukkomi" data-act="startManzai">
           <span class="seat-k">はっきりしたセリフが浮かんでいる</span>
@@ -583,7 +585,10 @@
           <span class="seat-s">しじま</span>
         </a>
       </div>
-      <button class="quick-btn" data-act="quickStart"><b>一言漫才</b><span>時間がないときは、60秒でツッコむ</span></button>
+      <div class="quick-row">
+        <button class="quick-btn" data-act="quickStart"><b>一言漫才</b><span>時間がないときは、60秒でツッコむ</span></button>
+        ${VIEWS.shinan ? '<a class="shinan-btn" href="#shinan"><b>指南所</b><span>別の角度から、1〜3分ですぐ効く</span></a>' : ''}
+      </div>
     </section>
 
     ${sandaiCard()}
@@ -606,14 +611,20 @@
           <span class="act-desc">理由のない不安や止まらない考えを、ツッコまずに眺めて流す</span></span>
           <span class="act-art">${A.yokai('nurarihyon', 'norm')}</span>
         </a></li>
-        <li><a class="act act-fuku" href="#fuku">
+        <li><a class="act act-moso" href="#moso">
           <span class="act-no">三</span>
+          <span class="act-body"><span class="act-name">妄想見物</span>
+          <span class="act-desc">考えの多くは、頭の中の上演。妄想ふくらまし「風が吹けば」と、気づきのワンタップ「あ、妄想」</span></span>
+          <span class="act-art act-art-moso" aria-hidden="true"><span class="moso-bubs"><i></i><i></i><i></i></span></span>
+        </a></li>
+        <li><a class="act act-fuku" href="#fuku">
+          <span class="act-no">四</span>
           <span class="act-body"><span class="act-name">福さがし${CORE.fukuOdai ? ` <em class="badge badge-fuku">お題：${esc(CORE.fukuOdai())}</em>` : ''}</span>
           <span class="act-desc">一日を思い出して、よかったことを3行。夜の福日記と、朝のお題</span></span>
           <span class="act-art">${A.yokai('zashiki', 'happy')}</span>
         </a></li>
         <li><a class="act" href="#omikuji">
-          <span class="act-no">四</span>
+          <span class="act-no">五</span>
           <span class="act-body"><span class="act-name">行動おみくじ${S.mikujiNow ? ' <em class="badge">挑戦中</em>' : ''}</span>
           <span class="act-desc">元気の残りに合わせて、小さな一手を引く</span></span>
           <span class="act-art act-art-mikuji">${A.omikujiBox()}</span>
@@ -622,17 +633,17 @@
           <span class="nakairi-k">仲入り</span><span class="nakairi-t">休憩所 ― 呼吸・グラウンディング・相談先</span>
         </button></li>
         <li><a class="act act-ogiri" href="#ogiri">
-          <span class="act-no">五</span>
+          <span class="act-no">六</span>
           <span class="act-body"><span class="act-name">大喜利<em class="badge badge-game">ゲーム</em></span>
           <span class="act-desc">今夜の百鬼夜行、妖怪当て、口ぐせ抜き、笑顔さがし、ふたりで対決。遊びながら、ツッコミと注意をきたえる</span></span>
           <span class="act-art">${A.yokai('raiju', 'happy', { silhouette: !(S.legends && S.legends.raiju), cls: S.legends && S.legends.raiju ? 'is-legend' : '' })}</span>
         </a></li>
         <li><a class="act act-sub" href="#zukan">
-          <span class="act-no">六</span>
+          <span class="act-no">七</span>
           <span class="act-body"><span class="act-name">妖怪図鑑</span><span class="act-desc">${D.YOKAI.length}の妖怪となかよくなる。上手にできたときには、伝説の妖怪が</span></span>
         </a></li>
         <li><a class="act act-sub" href="#neta">
-          <span class="act-no">七</span>
+          <span class="act-no">八</span>
           <span class="act-body"><span class="act-name">ネタ帳</span><span class="act-desc">これまでの漫才を、もう一度上演する</span></span>
         </a></li>
         <li class="tori"><a class="act act-tori" href="#hanashi">
@@ -647,6 +658,12 @@
           <span class="act-desc">寄席がはねたあとの、静かな高座。ひと呼吸、余韻、あいだ、めくり。あなたは、寄席そのもの</span></span>
           <span class="act-art act-art-hane" aria-hidden="true"><span class="hane-moon"></span></span>
         </a></li>
+        <li class="bekkan"><a class="act act-bekkan" href="#shinan">
+          <span class="act-no bekkan-no">別館</span>
+          <span class="act-body"><span class="act-name">指南所</span>
+          <span class="act-desc">覚者の道・ACTの道・呼吸の道。いまの状態をえらぶと、三つの角度から1〜3分の指南</span></span>
+          <span class="act-art act-art-bekkan" aria-hidden="true"><span class="bekkan-sign">指南</span></span>
+        </a></li>
       </ol>
     </details>
 
@@ -655,7 +672,7 @@
     `;
   };
 
-  const PROGRAM_COUNT = 9;
+  const PROGRAM_COUNT = 11;
   ACT.programFold = el => { const d = el.closest('details'); S.profile.programOpen = !(d && d.open); save(); };
 
   // ============ 第八回：今日の三題噺（毎日かわる三つのお題。連続記録はつけない） ============
@@ -679,7 +696,10 @@
     okashi: () => ((S.hanashi || {}).okashi || []).some(o => isTodayISO(o.date)),
     hitoiki: () => (((S.shijima || {}).breaths || {})[today()] || 0) >= 3,
     shijima: () => ((S.shijima || {}).sessions || []).some(x => x.practice !== 'hitoiki' && isTodayISO(x.date)),
-    manzai: () => S.scripts.some(x => isTodayISO(x.date)) || marked('neta')
+    manzai: () => S.scripts.some(x => isTodayISO(x.date)) || marked('neta'),
+    moso: () => ((((S.moso || {}).days || {})[today()] || {}).n || 0) >= 3,
+    kaze: () => marked('kaze'),
+    shinan: () => marked('shinan') || ((S.shinan || {}).sessions || []).some(x => isTodayISO(x.date))
   };
   function sandaiToday() {
     const t = today();
@@ -2195,7 +2215,10 @@
       ['行動おみくじをやってみた', S.omikuji.filter(o => inWeek(o.date)).length, '回'],
       ['持ちネタを観た', Object.values(S.netaSeen || {}).filter(inWeek).length, '本'],
       ['意識的なひと呼吸', Object.entries((S.shijima || {}).breaths || {}).filter(([d]) => inWeek(d + 'T12:00:00')).reduce((a, [, n]) => a + n, 0), '回'],
-      ['しじまにひたった', ((S.shijima || {}).sessions || []).filter(x => x.practice !== 'hitoiki' && inWeek(x.date)).length, '回']
+      ['しじまにひたった', ((S.shijima || {}).sessions || []).filter(x => x.practice !== 'hitoiki' && inWeek(x.date)).length, '回'],
+      ['「あ、妄想」と気づいた', Object.entries((S.moso || {}).days || {}).filter(([d]) => inWeek(d + 'T12:00:00')).reduce((a, [, x]) => a + ((x && x.n) || 0), 0), '回'],
+      ['妄想を見物した', ((S.moso || {}).kaze || []).filter(x => inWeek(x.date)).length, '本'],
+      ['指南を受けた', ((S.shinan || {}).sessions || []).filter(x => inWeek(x.date)).length, '回']
     ].filter(r => r[1] > 0);
     const ys = {};
     sc.forEach(s => s.yokai.forEach(id => { ys[id] = (ys[id] || 0) + 1; }));
@@ -2576,6 +2599,11 @@
         <ul class="ground">${[['見えるもの', 5], ['聞こえる音', 4], ['ふれているもの', 3], ['におい', 2], ['味', 1]].map(([k, n]) =>
           `<li><span class="ground-k">${k}</span><span class="ground-dots">${Array.from({ length: n }, (_, j) => `<button class="dot" data-act="groundDot" aria-pressed="false" aria-label="${k} ${j + 1}つめ"></button>`).join('')}</span></li>`).join('')}</ul>
       </section>
+      ${VIEWS.shinan ? `<section class="sos-block" aria-labelledby="sos-s-h">
+        <h3 id="sos-s-h">別の角度から</h3>
+        <p class="muted small">ため息呼吸、錨をおろす、二本目の矢。1〜3分の指南を、いまの状態に合わせて。</p>
+        <button class="btn btn-ghost btn-block" data-act="sosShinan">指南所へ</button>
+      </section>` : ''}
       <section class="sos-block" aria-labelledby="sos-h-h">
         <h3 id="sos-h-h">話せる場所</h3>
         <p class="muted small">ひとりで抱えなくていい。話すのが苦手でも、聞いてくれる人がいます。</p>
@@ -2591,6 +2619,7 @@
     </div>`, { label: '休憩所', cls: 'sheet-quiet', onClose: () => { breathRun = 0; } });
   }
   let breathRun = 0;
+  ACT.sosShinan = () => { closeAllSheets(); go('shinan'); };
   ACT.breathStart = async () => {
     const run = ++breathRun;
     const L = $('#breathL'), T = $('#breathTxt'), B = $('#breathBtn');
@@ -2690,7 +2719,7 @@
     addXP, hearts, rankOf, isRisky, openSos, VIEWS, ACT, BIND, FORM,
     scaleHtml, scaleRead, scaleLabel, measureMode, isNum,
     render, rerender, go, current: () => current,
-    startManzaiWith, mark, marked
+    startManzaiWith, mark, marked, overlayOpen
   };
   (window.KY_EXT || []).forEach(fn => { try { fn(CORE); } catch (e) { console.error(e); } });
 

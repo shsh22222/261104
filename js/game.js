@@ -295,7 +295,7 @@
       GM = null;
       rnd = Math.random;
       const root = $('#game-root'); if (root) root.innerHTML = '';
-      if (!document.querySelector('#sheet-root .sheet-wrap')) document.body.classList.remove('no-scroll');
+      if (!document.querySelector('#sheet-root .sheet-wrap') && !K.overlayOpen()) document.body.classList.remove('no-scroll');
     }
     ACT.gameQuit = () => { closeOverlay(); K.rerender(); };
     const alive = () => !!(GM && GM.alive);

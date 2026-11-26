@@ -374,7 +374,7 @@
       Voice.stop();
       const root = $('#hanashi-root'); if (root) root.innerHTML = '';
       RK = null;
-      if (!document.querySelector('#sheet-root .sheet-wrap') && !['stage-root', 'calm-root', 'game-root'].some(id => { const e = document.getElementById(id); return e && e.childElementCount; })) document.body.classList.remove('no-scroll');
+      if (!document.querySelector('#sheet-root .sheet-wrap') && !K.overlayOpen()) document.body.classList.remove('no-scroll');
     }
     function finishRk() {
       const r = RK; closeRk();
