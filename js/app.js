@@ -45,7 +45,9 @@
       hanashi: { stories: [], okashi: [], draft: null },
       shijima: { sessions: [], breaths: {}, totalBreaths: 0 },
       moso: { days: {}, kaze: [], total: 0 },
-      shinan: { sessions: [] }
+      shinan: { sessions: [] },
+      shindan: { history: [] },
+      shares: {}
     };
   }
   let S = fresh();
@@ -67,9 +69,9 @@
     p = migrate(p);
     const f = fresh();
     const out = Object.assign(f, p);
-    ['profile', 'nagame', 'fuku', 'game', 'hanashi', 'shijima', 'moso', 'shinan'].forEach(k => { out[k] = Object.assign(fresh()[k], p[k] || {}); });
+    ['profile', 'nagame', 'fuku', 'game', 'hanashi', 'shijima', 'moso', 'shinan', 'shindan'].forEach(k => { out[k] = Object.assign(fresh()[k], p[k] || {}); });
     ['scripts', 'omikuji', 'myActions', 'prophecies'].forEach(k => { if (!Array.isArray(out[k])) out[k] = []; });
-    ['yokai', 'legends', 'golden', 'netaSeen'].forEach(k => { if (!out[k] || typeof out[k] !== 'object') out[k] = {}; });
+    ['yokai', 'legends', 'golden', 'netaSeen', 'shares'].forEach(k => { if (!out[k] || typeof out[k] !== 'object') out[k] = {}; });
     if (typeof out.xp !== 'number') out.xp = 0;
     out.v = SCHEMA;
     return out;
@@ -490,10 +492,20 @@
   let current = 'home';
   let welcomeBack = false;
   const VIEWS = {};
+  // 第十四回：#画面名?key=value の形で、届いたリンクの中身を受けとる（URLの # より後ろは、サーバーに送られない）
+  let QUERY = new URLSearchParams('');
+  const ROUTE_HOOKS = [];
   function route() {
-    const h = (location.hash || '').replace('#', '');
+    const raw = (location.hash || '').replace('#', '');
+    const h = raw.split('?')[0];
+    QUERY = new URLSearchParams(raw.split('?').slice(1).join('?'));
     if (ST) closeStage(); // 画面を移ったら、上演は幕を下ろす
     render(VIEWS[h] ? h : 'home');
+    ROUTE_HOOKS.forEach(fn => { try { fn(h, QUERY); } catch (e) { console.error(e); } });
+  }
+  function clearQuery() {
+    QUERY = new URLSearchParams('');
+    try { history.replaceState(null, '', location.pathname + location.search + '#' + current); } catch (e) { /* noop */ }
   }
   function render(name, keepScroll) {
     current = name;
@@ -502,7 +514,7 @@
     v.innerHTML = VIEWS[name]();
     v.dataset.view = name;
     $$('[data-tab]').forEach(t => {
-      const on = t.dataset.tab === name || (name === 'manzai' && t.dataset.tab === 'home') || (name === 'omikuji' && t.dataset.tab === 'home') || (name === 'mochineta' && t.dataset.tab === 'neta') || (['hanashi', 'shijima', 'moso', 'shinan'].includes(name) && t.dataset.tab === 'home');
+      const on = t.dataset.tab === name || (name === 'manzai' && t.dataset.tab === 'home') || (name === 'omikuji' && t.dataset.tab === 'home') || (name === 'mochineta' && t.dataset.tab === 'neta') || (['hanashi', 'shijima', 'moso', 'shinan'].includes(name) && t.dataset.tab === 'home') || (name === 'shindan' && t.dataset.tab === 'zukan');
       t.classList.toggle('is-active', on);
       if (on) t.setAttribute('aria-current', 'page'); else t.removeAttribute('aria-current');
     });
@@ -595,6 +607,10 @@
 
     ${timeCard()}
 
+    ${CORE.hitoShinan ? CORE.hitoShinan() : ''}
+
+    ${CORE.installCard ? CORE.installCard() : ''}
+
     <details class="bangumi bangumi-fold"${S.profile.programOpen ? ' open' : ''}>
       <summary class="bangumi-sum" data-act="programFold"><span class="bangumi-sum-t">番組表</span><span class="bangumi-sum-s">すべての演目（${PROGRAM_COUNT}）</span></summary>
       <ol class="program">
@@ -661,14 +677,14 @@
         <li class="bekkan"><a class="act act-bekkan" href="#shinan">
           <span class="act-no bekkan-no">別館</span>
           <span class="act-body"><span class="act-name">指南所</span>
-          <span class="act-desc">覚者の道・ACTの道・呼吸の道。いまの状態をえらぶと、三つの角度から1〜3分の指南</span></span>
+          <span class="act-desc">覚者の道・ACTの道・呼吸の道。いまの場面や気分をえらぶと、三つの角度から1〜3分の指南</span></span>
           <span class="act-art act-art-bekkan" aria-hidden="true"><span class="bekkan-sign">指南</span></span>
         </a></li>
       </ol>
     </details>
 
     <aside class="kobanashi" aria-label="今日の小噺"><p class="kobanashi-k">今日の小噺</p><p class="kobanashi-t">${esc(tip)}</p></aside>
-    ${S.scripts.length === 0 ? `<section class="first-show"><p>はじめての方は、まず見本の漫才をどうぞ。1分で終わります。</p><div class="btn-row"><button class="btn btn-ghost" data-act="playSample">見本の漫才を観る</button><button class="btn btn-ghost" data-act="daihonOpen">台本のしくみを読む</button></div></section>` : ''}
+    ${S.scripts.length === 0 ? `<section class="first-show"><p>はじめての方は、まず見本の漫才をどうぞ。1分で終わります。</p><div class="btn-row"><button class="btn btn-ghost" data-act="playSample">見本の漫才を観る</button><button class="btn btn-ghost" data-act="daihonOpen">台本のしくみを読む</button></div>${VIEWS.shindan ? '<a class="shindan-link" href="#shindan"><b>妖怪診断</b><span>あなたの頭に住む妖怪は？ 12問・40秒</span></a>' : ''}</section>` : ''}
     `;
   };
 
@@ -1236,6 +1252,7 @@
       ${r.unlocked.map(id => { const u = D.yokaiById[id]; return `<div class="honne"><p class="honne-k">${esc(u.name)}の本音が聞けるようになりました</p><blockquote>${esc(u.honne)}</blockquote></div>`; }).join('')}
       ${!sc.gentle && CORE.openHanashi ? `<a class="hanashi-link" href="#hanashi" data-act="toHanashi" data-id="${sc.id}"><span class="hl-k">トリ・笑い噺</span><span class="hl-t">このできごとを、10年後の笑い話にしてみる？</span><span class="hl-s">気が向いたら、どうぞ</span></a>` : ''}
       ${sc.gentle ? `<div class="gentle-note"><p>話してくれて、ありがとう。ひとりで抱えなくて大丈夫です。</p><button class="btn btn-ghost" data-act="openSos">相談先を見る</button></div>` : ''}
+      ${!sc.gentle && CORE.shareScript ? `<button class="share-cta" data-act="shareScript" data-id="${sc.id}"><b>このネタをシェア</b><span>オチのカードと、上演のリンク。送るまで、どこにも送られません</span></button>` : ''}
       <div class="btn-row"><button class="btn btn-ghost" data-act="replay" data-id="${sc.id}">もう一度上演</button><button class="btn btn-primary" data-act="goHome">番組にもどる</button></div>
     </div>`;
   }
@@ -1571,7 +1588,7 @@
     const y2 = sc.yokai[1] ? D.yokaiById[sc.yokai[1]] : null;
     const G = !!sc.gentle;
     const K = styleOf() === 'kansai' && !G;
-    const name = S.profile.name || 'ココロ亭';
+    const name = sc.performer || S.profile.name || 'ココロ亭';
     const L = [];
     if (G) {
       L.push({ who: 'you', text: name + 'です。今日は、静かにやりますね。' });
@@ -1619,7 +1636,7 @@
     const root = $('#stage-root');
     root.innerHTML = `<div class="stage${G ? ' is-gentle' : ''}" role="dialog" aria-modal="true" aria-label="漫才の上演">
       <div class="stage-top">
-        <p class="stage-title"><span class="stage-k">${sc.sample ? '見本' : G ? '静かな上演' : '上演中'}</span>${esc(S.profile.name || 'ココロ亭')}・${esc(y.name)}</p>
+        <p class="stage-title"><span class="stage-k">${sc.shared ? '届いたネタ' : sc.sample ? '見本' : G ? '静かな上演' : '上演中'}</span>${esc(sc.performer || S.profile.name || 'ココロ亭')}・${esc(y.name)}</p>
         <button class="stage-x" data-act="stageClose">やめる</button>
       </div>
       <div class="stage-scene" data-act="stageNext">
@@ -1683,7 +1700,7 @@
     if (L.who === 'telop') {
       b.innerHTML = `<span class="line">${esc(L.text)}</span><span class="telop-care">${esc(L.sub || '')}</span>`;
     } else {
-      const who = L.who === 'you' ? (S.profile.name || 'あなた') : L.who === 'both' ? 'ふたり' : D.yokaiById[yid].name;
+      const who = L.who === 'you' ? (ST.sc.performer || S.profile.name || 'あなた') : L.who === 'both' ? 'ふたり' : D.yokaiById[yid].name;
       const fx = L.fx && FX_ALL[L.fx] ? L.fx : '';
       const badge = fx && FX_ALL[fx].g === 'bangumi' && fx !== 'telop' ? `<span class="fx-badge">${esc(frameParts(fx, D.yokaiById[yid], '').badge)}</span>` : '';
       const body = fx === 'puru' || fx === 'funya' ? charSpans(L.text) : nl2br(L.text);
@@ -1747,7 +1764,7 @@
       o.hidden = false;
       if (!ST || !ST.sc.gentle) { Sfx.applause(); buzz(80); }
     }, reduceMotion() ? 50 : 900);
-    $('#stNext').textContent = ST.opts.onEnd ? '感想へ' : '閉じる';
+    $('#stNext').textContent = ST.opts.endLabel || (ST.opts.onEnd ? '感想へ' : '閉じる');
     $('#stCount').textContent = '終演';
   }
 
@@ -1764,7 +1781,7 @@
   }
   ACT.stageNext = () => stageNext();
   ACT.stageSmack = () => { if (ST && !ST.opening) smack(); };
-  ACT.stageClose = () => closeStage();
+  ACT.stageClose = () => { const s = ST; closeStage(); if (s && s.opts.onClose) s.opts.onClose(); };
 
   ACT.replay = el => {
     const sc = S.scripts.find(s => s.id === el.dataset.id);
@@ -1874,6 +1891,7 @@
     const goldN = D.YOKAI.filter(y => y.kind !== 'legend' && isGolden(y.id)).length;
     const legN = LEGENDS.filter(y => S.legends && S.legends[y.id]).length;
     return `<header class="page-head"><h1 class="page-title">妖怪図鑑</h1><p class="page-sub">出会った妖怪 <strong>${met}</strong> / ${total}</p></header>
+    ${VIEWS.shindan ? '<a class="shindan-link" href="#shindan"><b>妖怪診断</b><span>あなたの頭に住む妖怪は？ 12問・40秒</span></a>' : ''}
     <section class="zk-progress" aria-label="図鑑の完成度">
       <div class="meter" role="progressbar" aria-valuenow="${met}" aria-valuemin="0" aria-valuemax="${total}" aria-label="図鑑の完成度"><i style="width:${met / total * 100}%"></i></div>
       <dl class="zk-stats"><div><dt>伝説</dt><dd>${legN}<small>/${LEGENDS.length}</small></dd></div><div><dt>金色の姿</dt><dd>${goldN}</dd></div><div><dt>なかよし度3以上</dt><dd>${D.YOKAI.filter(y => S.yokai[y.id] && S.yokai[y.id].friend >= 3 && y.kind !== 'legend').length}</dd></div></dl>
@@ -2296,6 +2314,7 @@
       ${isNum(s.ochiFit) || s.moodAfter ? `<p class="done-tags">${isNum(s.ochiFit) ? `<span>しっくり度：${esc(scaleLabel('fit', s.ochiFit).replace(/[「」]/g, ''))}</span>` : ''}${s.moodAfter ? `<span>いまの気分：${esc(moodLabel(s.moodAfter))}</span>` : ''}</p>` : ''}
       ${s.replays ? `<p class="muted small">再演 ${s.replays}回</p>` : ''}
       <div class="btn-row">${s.sample ? '' : `<button class="btn btn-ghost danger-text" data-act="netaDelete" data-id="${s.id}">消す</button>`}
+      ${!s.sample && !s.gentle && CORE.shareScript ? `<button class="btn btn-ghost" data-act="shareScript" data-id="${s.id}">シェア</button>` : ''}
       <button class="btn btn-primary" data-act="${s.sample ? 'playSample' : 'replay'}" data-id="${s.id}">もう一度上演</button></div>
     </div>`, { label: '台本' });
   };
@@ -2429,6 +2448,7 @@
   VIEWS.gakuya = function () {
     const st = styleOf();
     return `<header class="page-head"><h1 class="page-title">楽屋</h1><p class="page-sub">設定と、このアプリについて</p></header>
+    ${CORE.gakuyaShare ? CORE.gakuyaShare() : ''}
     <section class="panel" aria-labelledby="g-name-h">
       <h2 id="g-name-h" class="panel-title">芸名</h2>
       <div class="field"><label for="gName" class="sr-only">芸名</label><input type="text" id="gName" maxlength="16" value="${esc(S.profile.name)}" data-bind="name" autocomplete="off"></div>
@@ -2660,7 +2680,8 @@
         <p class="muted small">あとから楽屋で変えられます。</p>
       </fieldset>
       <div class="btn-col"><button class="btn btn-primary" data-act="introStart">はじめる</button>
-      <button class="btn btn-ghost" data-act="introSample">まず見本の漫才を観る</button></div>
+      <button class="btn btn-ghost" data-act="introSample">まず見本の漫才を観る</button>
+      ${VIEWS.shindan ? '<button class="btn btn-ghost" data-act="introShindan">妖怪診断から（40秒）</button>' : ''}</div>
       <p class="disclaimer">ココロ寄席は、認知行動療法（CBT）の考え方を使ったセルフケアの道具です。医療の代わりではありません。記録はこの端末の中だけに保存されます。</p>
     </div>`, { label: 'ようこそ' });
   }
@@ -2672,6 +2693,7 @@
   }
   ACT.introStart = () => { introSave(); closeSheet(); rerender(); Sfx.pop(); };
   ACT.introSample = () => { introSave(); closeSheet(); rerender(); startPerformance(D.SAMPLE, {}); };
+  ACT.introShindan = () => { introSave(); closeSheet(); go('shindan'); };
 
   // ============ イベント ============
   document.addEventListener('click', e => {
@@ -2719,7 +2741,8 @@
     addXP, hearts, rankOf, isRisky, openSos, VIEWS, ACT, BIND, FORM,
     scaleHtml, scaleRead, scaleLabel, measureMode, isNum,
     render, rerender, go, current: () => current,
-    startManzaiWith, mark, marked, overlayOpen
+    startManzaiWith, mark, marked, overlayOpen,
+    startPerformance, styleOf, query: () => QUERY, clearQuery, onRoute: fn => ROUTE_HOOKS.push(fn), copyText
   };
   (window.KY_EXT || []).forEach(fn => { try { fn(CORE); } catch (e) { console.error(e); } });
 
@@ -2734,8 +2757,9 @@
     save();
     applyFont();
     Voice.init();
+    const arrival = /[?&](n|m|r)=/.test(location.hash || ''); // 届いたリンク（route がすぐ中身を消すので、先に見ておく）
     route();
-    if (!S.profile.seenIntro) setTimeout(openIntro, 350);
+    if (!S.profile.seenIntro && !arrival) setTimeout(openIntro, 350);
   }
   boot();
 })();

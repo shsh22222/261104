@@ -13,6 +13,7 @@
     const G = Object.fromEntries(SN.guides.map(g => [g.id, g]));
     const SCH = Object.fromEntries(SN.schools.map(s => [s.id, s]));
     const MOOD = Object.fromEntries(SN.moods.map(m => [m.id, m]));
+    const SCENE = Object.fromEntries((SN.scenes || []).map(m => [m.id, m]));
     const EFF = [{ k: 'raku', t: '楽になった' }, { k: 'sukoshi', t: 'すこし' }, { k: 'kawaranai', t: '変わらない' }];
 
     function sn() {
@@ -23,10 +24,11 @@
       return s;
     }
     let SEL = null; // 入口でえらんだ「いまの状態」
+    let SCN = null; // 第十四回：入口でえらんだ「いまの場面」（気分がふつうの日でも、場面なら、えらべる）
 
     // ============ 入口 ============
     function card(g, withSchool) {
-      return `<li><button class="sn-card sn-c-${g.school}" data-act="snOpen" data-id="${g.id}"${SEL ? ` data-mood="${SEL}"` : ''}>
+      return `<li><button class="sn-card sn-c-${g.school}" data-act="snOpen" data-id="${g.id}"${SEL ? ` data-mood="${SEL}"` : ''}${SCN ? ` data-scene="${SCN}"` : ''}>
         <span class="sn-card-top"><b>${esc(g.name)}</b><small>${esc(g.min)}</small></span>
         ${withSchool ? `<span class="sn-card-school">${esc(SCH[g.school].name)}</span>` : ''}
         <span class="sn-card-when">${esc(g.when)}</span></button></li>`;
@@ -37,9 +39,9 @@
       sn().sessions.forEach(x => { if (x.eff === 'raku') sc[x.g] = (sc[x.g] || 0) + 2; else if (x.eff === 'sukoshi') sc[x.g] = (sc[x.g] || 0) + 1; });
       return Object.entries(sc).filter(([id]) => G[id]).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([id]) => G[id]);
     }
-    function picksHtml() {
-      if (!SEL || !MOOD[SEL]) return '';
-      const m = MOOD[SEL];
+    function picksHtml(kind) {
+      const m = kind === 'scene' ? (SCN && SCENE[SCN]) : (SEL && MOOD[SEL]);
+      if (!m) return '';
       return `<div class="sn-picks" id="snPicks"><p class="sn-picks-k">「${esc(m.name)}」に、三つの角度から</p>
         <ul class="sn-list">${m.picks.map(id => card(G[id], true)).join('')}</ul>
         <p class="sn-picks-s">どれから始めても大丈夫。効く角度は、人によっても、日によっても変わります。</p></div>`;
@@ -53,14 +55,23 @@
         <div class="sn-sign" aria-hidden="true"><span>指南所</span></div>
         <div class="sn-hero-body">
           <h2 id="sn-h" class="sn-hero-t">同じ悩みに、<br>三つの角度から。</h2>
-          <p>見方を根っこから変える「覚者の道」。考えとうまくつきあう「ACTの道」。体からすぐに効く「呼吸の道」。いまの状態をえらぶと、三つの道から、ひとつずつ指南が出てきます。</p>
+          <p>見方を根っこから変える「覚者の道」。考えとうまくつきあう「ACTの道」。体からすぐに効く「呼吸の道」。いまの場面か、気分をえらぶと、三つの道から、ひとつずつ指南が出てきます。</p>
         </div>
       </section>
+
+      ${hitoHtml(true)}
+
+      ${(SN.scenes || []).length ? `<section aria-labelledby="sn-scene-h">
+        <h2 id="sn-scene-h" class="sec-title"><span>いま、どんな場面？</span></h2>
+        <p class="sn-scene-note">とくに困っていない日にも。一日の区切りに、1分の指南を。</p>
+        <div class="sn-moods sn-scenes" role="group" aria-label="いまの場面">${SN.scenes.map(m => `<button class="sn-mood sn-bamen${SCN === m.id ? ' on' : ''}" data-act="snScene" data-id="${m.id}" aria-pressed="${SCN === m.id}">${esc(m.name)}</button>`).join('')}</div>
+        ${picksHtml('scene')}
+      </section>` : ''}
 
       <section aria-labelledby="sn-mood-h">
         <h2 id="sn-mood-h" class="sec-title"><span>いま、どんな感じ？</span></h2>
         <div class="sn-moods" role="group" aria-label="いまの状態">${SN.moods.map(m => `<button class="sn-mood${SEL === m.id ? ' on' : ''}" data-act="snMood" data-id="${m.id}" aria-pressed="${SEL === m.id}">${esc(m.name)}</button>`).join('')}</div>
-        ${picksHtml()}
+        ${picksHtml('mood')}
       </section>
 
       ${fit.length ? `<section aria-labelledby="sn-fit-h"><h2 id="sn-fit-h" class="sec-title"><span>あなたに効いた指南</span></h2><ul class="sn-list">${fit.map(g => card(g, true)).join('')}</ul></section>` : ''}
@@ -79,9 +90,48 @@
         <button class="btn btn-ghost btn-small" data-act="openSos">休憩所（相談先）をひらく</button>
       </aside>`;
     };
+    ACT.snScene = el => {
+      const id = el.dataset.id;
+      SCN = SCN === id ? null : id; SEL = null;
+      K.rerender();
+      Sfx.pop();
+      if (SCN) setTimeout(() => { const p = $('#snPicks'); if (p) p.scrollIntoView({ block: 'nearest', behavior: reduceMotion() ? 'auto' : 'smooth' }); }, 40);
+    };
+    // 今日のひと指南：時間帯から場面をえらび、三つの道を日がわりでひとつ
+    function hitoPick() {
+      const hito = SN.hito || []; if (!hito.length) return null;
+      let h = new Date().getHours(); if (h < 4) h += 24;
+      const slot = hito.find(x => h >= x.from && h < x.to) || hito[0];
+      const sc = SCENE[slot.scene]; if (!sc) return null;
+      const d = new Date(); const day = Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5);
+      const g = G[sc.picks[day % sc.picks.length]]; if (!g) return null;
+      return { slot, sc, g };
+    }
+    function hitoHtml(inHub) {
+      const p = hitoPick(); if (!p) return '';
+      const done = sn().sessions.some(x => x.g === p.g.id && ymd(new Date(x.date)) === today());
+      return `<section class="hito-shinan hito-${p.g.school}${inHub ? ' in-hub' : ''}" aria-label="今日のひと指南">
+        <p class="hito-k">今日のひと指南・${esc(p.slot.k)}<span>${esc(p.sc.name)}</span></p>
+        <button class="hito-main" data-act="snQuick" data-id="${p.g.id}" data-scene="${p.sc.id}">
+          <span class="hito-school">${esc(SCH[p.g.school].name)}</span>
+          <b class="hito-name">${esc(p.g.name)}</b>
+          <span class="hito-when">${esc(p.g.when)}</span>
+          <span class="hito-go">${done ? '今日は受けました・もう一度' : '1分だけ、受ける'}</span>
+        </button>
+        ${inHub ? '' : '<a class="link-btn hito-more" href="#shinan">ほかの指南を見る</a>'}
+      </section>`;
+    }
+    K.hitoShinan = () => hitoHtml(false);
+    ACT.snQuick = el => {
+      const g = G[el.dataset.id]; if (!g) return;
+      const hold = g.breath && g.breath.some(p => p.k.startsWith('hold'));
+      // 注意書きのある指南は、はじめる前のシートを通す
+      if (g.caution || hold) { openPre(g.id, null, el.dataset.scene || null); return; }
+      start(g.id, { voice: false, min: 1, scene: el.dataset.scene || null });
+    };
     ACT.snMood = el => {
       const id = el.dataset.id;
-      SEL = SEL === id ? null : id;
+      SEL = SEL === id ? null : id; SCN = null;
       K.rerender();
       Sfx.pop();
       if (SEL) setTimeout(() => { const p = $('#snPicks'); if (p) p.scrollIntoView({ block: 'nearest', behavior: reduceMotion() ? 'auto' : 'smooth' }); }, 40);
@@ -93,7 +143,7 @@
       const per = g.breath.reduce((a, p) => a + p.s, 0);
       return Math.max(2, Math.round((min || 1) * 60 / per));
     }
-    function openPre(id, mood) {
+    function openPre(id, mood, scene) {
       const g = G[id]; if (!g) return;
       const sc = SCH[g.school];
       const voice = Voice.can();
@@ -107,17 +157,17 @@
         ${g.breath ? `<p class="note-card">息苦しさや、めまいを感じたら、すぐに、ふつうの呼吸に戻してください。${hold ? '息をとめるところは、短くしても、とめなくてもかまいません。' : ''}</p>` : ''}
         ${g.lengths ? `<div class="sn-len" role="radiogroup" aria-label="長さ">${g.lengths.map((n, i) => `<label class="sn-len-opt"><input type="radio" name="snLen" value="${n}"${i === 0 ? ' checked' : ''}><span>${n}分</span></label>`).join('')}</div>` : ''}
         ${voice ? '<label class="toggle"><input type="checkbox" id="snVoice"><span class="toggle-ui" aria-hidden="true"></span><span>音声ガイドで、目を閉じたまま進める</span></label>' : ''}
-        <button class="btn btn-primary btn-block" data-act="snGo" data-id="${g.id}"${mood ? ` data-mood="${mood}"` : ''}>はじめる</button>
+        <button class="btn btn-primary btn-block" data-act="snGo" data-id="${g.id}"${mood ? ` data-mood="${mood}"` : ''}${scene ? ` data-scene="${scene}"` : ''}>はじめる</button>
       </div>`, { label: g.name });
     }
-    ACT.snOpen = el => openPre(el.dataset.id, el.dataset.mood || SEL || null);
+    ACT.snOpen = el => openPre(el.dataset.id, el.dataset.mood || SEL || null, el.dataset.scene || SCN || null);
     K.snStart = (id, mood) => { if (!G[id]) { K.go('shinan'); return; } openPre(id, mood || null); };
     ACT.snGo = el => {
       const v = $('#snVoice'); const voice = !!(v && v.checked);
       const len = document.querySelector('input[name="snLen"]:checked');
-      const id = el.dataset.id; const mood = el.dataset.mood || null;
+      const id = el.dataset.id; const mood = el.dataset.mood || null; const scene = el.dataset.scene || null;
       closeSheet();
-      setTimeout(() => start(id, { voice, min: len ? +len.value : 1, mood }), 120);
+      setTimeout(() => start(id, { voice, min: len ? +len.value : 1, mood, scene }), 120);
     };
 
     // ============ 指南の画面 ============
@@ -146,7 +196,7 @@
     function start(id, opt) {
       const g = G[id]; if (!g) return;
       openOv(g);
-      RUN = { g, id, timers: [], ended: false, t0: Date.now(), voice: !!opt.voice, mood: opt.mood, min: opt.min || 1, i: -1, data: {} };
+      RUN = { g, id, timers: [], ended: false, t0: Date.now(), voice: !!opt.voice, mood: opt.mood, scene: opt.scene || null, min: opt.min || 1, i: -1, data: {} };
       Sfx.chon(); buzz(10);
       if (g.breath) runBreath(); else runSteps();
     }
@@ -276,7 +326,7 @@
     // ---- おわり ----
     function others() {
       const g = RUN.g;
-      const m = RUN.mood && MOOD[RUN.mood];
+      const m = (RUN.mood && MOOD[RUN.mood]) || (RUN.scene && SCENE[RUN.scene]);
       if (m) return m.picks.filter(id => id !== g.id).map(id => G[id]);
       return SN.schools.filter(s => s.id !== g.school).map(s => pick(SN.guides.filter(x => x.school === s.id)));
     }
@@ -285,7 +335,7 @@
       const r = RUN;
       r.ended = true; halt(); Voice.stop();
       const s = sn();
-      const rec = { id: uid(), date: new Date().toISOString(), g: r.g.id, mood: r.mood || null, sec: Math.round((Date.now() - r.t0) / 1000), eff: null };
+      const rec = { id: uid(), date: new Date().toISOString(), g: r.g.id, mood: r.mood || null, scene: r.scene || null, sec: Math.round((Date.now() - r.t0) / 1000), eff: null };
       s.sessions.unshift(rec);
       if (s.sessions.length > 500) s.sessions.length = 500;
       r.rec = rec;

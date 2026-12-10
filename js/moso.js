@@ -73,6 +73,14 @@
 
     // ============ 入口 ============
     let EX = 0;
+    // 第十四回：妄想大喜利。今日のお題は、だれの端末でも同じ（日付で決まる）
+    function odaiToday() {
+      const list = MS.odai || [];
+      if (!list.length) return '';
+      const d = new Date(); const n = Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5);
+      return list[n % list.length];
+    }
+    K.mosoOdai = odaiToday;
     function heroArt() {
       return `<svg viewBox="0 0 260 130" class="ms-hero-svg" aria-hidden="true">
         <rect x="0" y="0" width="260" height="130" rx="12" class="hs-bg"/>
@@ -126,6 +134,9 @@
 
       <section aria-labelledby="ms-kaze-h">
         <h2 id="ms-kaze-h" class="sec-title"><span>風が吹けば</span></h2>
+        ${odaiToday() ? `<div class="ms-odai"><p class="ms-odai-k">妄想大喜利・今日のお題</p><p class="ms-odai-t">${esc(odaiToday())}</p>
+          <p class="ms-odai-s">今日は、だれのスマホでも、このお題。あなたの頭なら、どこまでふくらむ？ ふくらませたら、友だちに見せられます。</p>
+          <button class="btn btn-primary btn-block" data-act="msOdai">このお題で、ふくらませる</button></div>` : ''}
         <button class="ms-kaze" data-act="msKaze">
           <span class="ms-kaze-top"><b>妄想ふくらまし</b><small>約1分</small></span>
           <span class="ms-kaze-d">小さな事実から、「それで？」のたびに、妄想が一段ずつふくらみます。最後に、カーン。そして、巻き戻し。</span>
@@ -177,7 +188,11 @@
       const root = $('#moso-root'); if (root) root.innerHTML = '';
       if (!document.querySelector('#sheet-root .sheet-wrap') && !K.overlayOpen()) document.body.classList.remove('no-scroll');
     }
-    ACT.msClose = () => { closeOv(); if (K.current() === 'moso' || K.current() === 'home') K.rerender(); };
+    ACT.msClose = () => {
+      const shared = RUN && RUN.shared;
+      closeOv(); if (K.current() === 'moso' || K.current() === 'home') K.rerender();
+      if (shared && !K.state().profile.seenIntro && K.arrive) setTimeout(() => K.arrive('moso'), 200);
+    };
     ACT.msKaze = () => { openOv(); pickScene(); };
     K.mosoKaze = () => ACT.msKaze();
 
@@ -186,6 +201,7 @@
       $('#msScene').innerHTML = `<div class="ms-pick">
         <p class="ms-pick-k">小さな「いまの事実」を、ひとつ</p>
         <p class="ms-pick-s">ここから、頭が勝手に物語をつくります。あなたは客席で、見物するだけ。</p>
+        ${odaiToday() ? `<button class="ms-seed ms-seed-odai" data-act="msOdai"><small>今日のお題・自分でふくらませる</small>${esc(odaiToday())}</button>` : ''}
         <ul class="ms-seeds">${MS.seeds.map(s => `<li><button class="ms-seed" data-act="msSeed" data-id="${s.id}">${esc(s.seed)}</button></li>`).join('')}</ul>
       </div>`;
       $('#msBar').innerHTML = '<button class="btn ms-ghost btn-block" data-act="msOwnStart">自分の妄想で、ふくらませる</button>';
@@ -207,6 +223,12 @@
       setTimeout(() => { const i = $('#msSeedIn'); if (i) i.focus(); }, 80);
     };
     ACT.msBack = () => { if (RUN) pickScene(); };
+    function ownWith(seed) {
+      Object.assign(RUN, { own: true, seed, steps: [], seedId: 'odai', ownSteps: [], tailsUsed: false, shared: false, early: false });
+      playScene();
+    }
+    ACT.msOdai = () => { if (!RUN) openOv(); ownWith(odaiToday()); };
+    ACT.msSame = () => { const seed = RUN && RUN.seed; if (!seed) return; ownWith(seed); };
     FORM.msSeedOwn = () => {
       const v = (($('#msSeedIn') || {}).value || '').trim();
       if (!v) { const i = $('#msSeedIn'); if (i) { i.focus(); i.classList.add('shake'); setTimeout(() => i.classList.remove('shake'), 400); } return; }
@@ -318,6 +340,7 @@
     function endScene() {
       if (!RUN) return;
       RUN.phase = 'end';
+      if (RUN.shared) { sharedEnd(); return; }
       const m = ms();
       m.kaze.unshift({ id: uid(), date: new Date().toISOString(), seed: RUN.seed, n: RUN.n, early: !!RUN.early, own: RUN.own });
       if (m.kaze.length > 300) m.kaze.length = 300;
@@ -333,13 +356,75 @@
         <p class="ms-end-note">二段めから上は、頭の中の上演でした。一本目の事実には、事実の分だけ、向きあえば大丈夫です。</p>
         ${up ? `<p class="ms-up">${esc(up)}に昇進しました</p>` : ''}
       </div>`;
-      $('#msBar').innerHTML = `${first ? `<button class="btn ms-primary btn-block" data-act="msManzai">「${esc(first.length > 18 ? first.slice(0, 18) + '…' : first)}」に、妖怪漫才でツッコむ</button>` : ''}
+      const canShare = K.share && RUN.n >= 2;
+      $('#msBar').innerHTML = `${canShare ? '<button class="btn ms-share btn-block" data-act="msShare">この妄想をシェア</button>' : ''}
+        ${first ? `<button class="btn ms-primary btn-block" data-act="msManzai">「${esc(first.length > 18 ? first.slice(0, 18) + '…' : first)}」に、妖怪漫才でツッコむ</button>` : ''}
         ${K.snStart ? '<button class="btn ms-ghost btn-block" data-act="msToShinan">指南所で「二本目の矢」を受ける</button>' : ''}
         <button class="btn ${first ? 'ms-ghost' : 'ms-primary'} btn-block" data-act="msAgain">もうひとつ見物する</button>
         <button class="link-btn ms-link" data-act="msClose">閉じる</button>`;
       RUN.first = first;
     }
-    ACT.msAgain = () => { if (RUN) { Object.assign(RUN, { steps: [], n: 0, own: false, ownSteps: [], tailsUsed: false, early: false }); pickScene(); } };
+    ACT.msAgain = () => { if (RUN) { Object.assign(RUN, { steps: [], n: 0, own: false, ownSteps: [], tailsUsed: false, early: false, shared: false }); pickScene(); } };
+
+    // ============ 第十四回：妄想大喜利のシェアと、届いた妄想の見物 ============
+    const clip = (t, n) => String(t == null ? '' : t).slice(0, n);
+    ACT.msShare = () => {
+      if (!RUN || RUN.phase !== 'end' || !K.share) return;
+      const seed = RUN.seed; const steps = RUN.steps.slice(0, RUN.n).map(t => clip(t, 60)).slice(0, 8);
+      const odai = seed === odaiToday();
+      const last = steps[steps.length - 1] || '';
+      const payload = { s: clip(seed, 60), t: steps };
+      if (odai) payload.d = K.today();
+      K.share.open({
+        title: 'この妄想をシェア', kind: 'moso',
+        risky: [seed].concat(steps).join(' '),
+        linkNote: 'リンクを開いた人は、この妄想を「それで？」で一段ずつ見物して、同じお題でふくらませられます。名前は入りません。',
+        build: () => ({
+          card: { theme: 'moso', tag: '#妄想大喜利', blocks: [
+            { k: 'eyebrow', t: odai ? `妄想大喜利・今日のお題（${K.share.md()}）` : '妄想見物・風が吹けば', size: 32 },
+            { k: 'paper', label: 'ほんとうにあったこと', t: seed, size: 44, f: 'd' },
+            { k: 'arrow' },
+            ...steps.map((t, i) => ({ k: 'bubble', t, size: i === steps.length - 1 ? 44 : 36, inset: Math.max(0, 40 - i * 8), bold: i === steps.length - 1 })),
+            { k: 'telop', t: MS.telop || 'ここまで、頭の中の上演でした', size: 34 },
+            { k: 'text', t: `妄想 ${steps.length}段`, size: 30, color: K.share.THEME.moso.muted }
+          ] },
+          text: `お題「${seed}」\n妄想が${steps.length}段ふくらみました。最後は「${last}」\n同じお題で、あなたも。\n#ココロ寄席 #妄想大喜利`,
+          url: K.share.link('moso', { m: K.share.enc(payload) })
+        })
+      });
+    };
+    function sharedEnd() {
+      $('#msScene').innerHTML = `<div class="ms-end">
+        <p class="ms-end-k">友だちの頭に、ほんとうにあったのは、これだけ。</p>
+        <div class="ms-fact glow"><span class="ms-fact-k">一本目の矢</span><p>${esc(RUN.seed)}</p></div>
+        <p class="ms-end-n">見物した妄想 <b>${RUN.n}</b>段</p>
+        <p class="ms-end-note">頭は、小さな事実ひとつから、ここまで物語をつくれる名人です。あなたの頭なら、同じお題で、どうふくらむ？</p>
+      </div>`;
+      $('#msBar').innerHTML = `<button class="btn ms-primary btn-block" data-act="msSame">同じお題で、あなたもふくらませる</button>
+        <button class="btn ms-ghost btn-block" data-act="msWhat">ココロ寄席って？</button>
+        <button class="link-btn ms-link" data-act="msClose">閉じる</button>`;
+    }
+    ACT.msWhat = () => { closeOv(); if (K.arrive) K.arrive('moso'); };
+    function validShared(d) {
+      if (!d || typeof d.s !== 'string' || !Array.isArray(d.t)) return null;
+      const seed = clip(d.s, 60).trim();
+      const steps = d.t.filter(t => typeof t === 'string' && t.trim()).map(t => clip(t, 60)).slice(0, 8);
+      if (!seed || !steps.length) return null;
+      if (isRisky([seed].concat(steps).join(' '))) return null;
+      return { seed, steps };
+    }
+    K.onRoute((h, q) => {
+      if (h !== 'moso' || !q.get('m')) return;
+      const v = K.share ? validShared(K.share.dec(q.get('m'))) : null;
+      K.clearQuery();
+      setTimeout(() => {
+        if (!v) { K.toast('このリンクは、ひらけませんでした'); return; }
+        openOv();
+        const t = document.querySelector('.ms-title'); if (t) t.textContent = '届いた妄想・風が吹けば';
+        Object.assign(RUN, { own: false, shared: true, seed: v.seed, steps: v.steps, seedId: 'shared' });
+        playScene();
+      }, 80);
+    });
     ACT.msManzai = () => { const t = RUN && RUN.first; closeOv(); if (t && K.startManzaiWith) K.startManzaiWith(t); };
 
     document.addEventListener('keydown', e => { if (e.key === 'Escape' && RUN && !document.querySelector('#sheet-root .sheet-wrap')) ACT.msClose(); });

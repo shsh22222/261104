@@ -567,7 +567,7 @@
     { min: 500, name: '名人' }
   ];
 
-  const XP = { manzai: 15, omikujiDone: 8, nagame: 10, geso: 5, gesoBack: 8, kizuki: 1, fukuFind: 2, fukuGood: 10, savor: 3, game: 5, hanashi: 12, okashi: 2, shijima: 6, hitoiki: 1, quick: 8, moso: 6, mosoNote: 1, shinan: 6 };
+  const XP = { manzai: 15, omikujiDone: 8, nagame: 10, geso: 5, gesoBack: 8, kizuki: 1, fukuFind: 2, fukuGood: 10, savor: 3, game: 5, hanashi: 12, okashi: 2, shijima: 6, hitoiki: 1, quick: 8, moso: 6, mosoNote: 1, shinan: 6, shindan: 5 };
 
   // ---------- 大喜利（ゲームモード） ----------
   const GAME = {
@@ -1010,6 +1010,17 @@
       'タイムマシンを作りはじめる'
     ],
     telop: '※ここまで、すべて頭の中の上演です',
+    // 第十四回：妄想大喜利。毎日ひとつ、みんな同じ「いまの事実」から、自分の妄想をふくらませる
+    odai: [
+      '上司に「ちょっといい？」と呼ばれた', '送ったメッセージに、まだ返信がない', '会議で、ことばにつまった', '友だちのSNSに、自分だけ呼ばれていない集まりの写真',
+      '家族が、なんだか不機嫌そう', '明日の準備が、まだ終わっていない', '朝、鏡を見たら、寝ぐせがひどい', 'レジで、小銭をばらまいた',
+      '電車に、傘を忘れた', 'あいさつしたのに、返事がなかった', '健康診断の日が近い', '先輩の返事が、一言だけだった',
+      '大事なメールに、誤字があった', '今月、少しお金を使いすぎた', '発表の順番が、一番目になった', 'グループの会話が、自分の発言で止まった',
+      '目覚ましより、30分おそく起きた', '名前をまちがえて呼んでしまった', 'お店で「少々お待ちください」と言われて10分', '提出したものに、まだ反応がない',
+      '久しぶりの友だちから「話がある」と連絡', 'エレベーターで、知らない人とふたりきり', '自分だけ、服の雰囲気がちがった', 'プレゼンの資料を、一枚とばした',
+      'スマホの充電が、残り5％', '会計のとき、ポイントカードを忘れた', '新しい職場の初日', '頼まれごとを、うっかり忘れていた',
+      '美容院で「今日はどうしますか？」と聞かれた', '夜中に、明日の予定を思い出した'
+    ],
     // 気づいた妄想の種類（あ、妄想）
     kinds: [
       { id: 'kako', name: '過去', hint: 'あのとき、ああすれば' },
@@ -1049,8 +1060,21 @@
       { id: 'nemure', name: '眠れない', picks: ['sugiru', 'nafuda', '478'] },
       { id: 'shuchu', name: '集中したい', picks: ['shiru', 'anchor', 'hako'] },
       { id: 'moya', name: 'なんとなく、もやもや', picks: ['dare', 'bus', 'yukkuri'] },
-      { id: 'genki', name: 'ちょっと元気を出したい', picks: ['jihi', 'rashin', 'sigh'] }
+      { id: 'genki', name: 'ちょっと元気を出したい', picks: ['jihi', 'rashin', 'sigh'] },
+      { id: 'futsu', name: 'ふつう・とくになし', picks: ['shiru', 'nafuda', 'hako'] },
+      { id: 'ii', name: 'わりと、いい感じ', picks: ['jihi', 'rashin', 'yukkuri'] }
     ],
+    // 第十四回：習慣は、気分ではなく、場面にくっつく
+    scenes: [
+      { id: 'okite', name: '起きたら', picks: ['jihi', 'rashin', 'sigh'] },
+      { id: 'sukima', name: 'すきま時間・移動中', picks: ['shiru', 'nafuda', 'yukkuri'] },
+      { id: 'mae', name: '仕事や勉強の前', picks: ['shiru', 'anchor', 'hako'] },
+      { id: 'hito', name: '人に会う前', picks: ['jihi', 'basho', 'nagaku'] },
+      { id: 'kugiri', name: 'ひと区切りついたら', picks: ['sugiru', 'bus', 'sigh'] },
+      { id: 'neru', name: '寝る前', picks: ['sugiru', 'nafuda', '478'] }
+    ],
+    // 今日のひと指南：時間帯ごとの場面
+    hito: [{ from: 4, to: 10, scene: 'okite', k: '朝' }, { from: 10, to: 13, scene: 'mae', k: '昼' }, { from: 13, to: 18, scene: 'sukima', k: '昼' }, { from: 18, to: 22, scene: 'kugiri', k: '夜' }, { from: 22, to: 28, scene: 'neru', k: '夜' }],
     guides: [
       // ---- 覚者の道 ----
       { id: 'ya2', school: 'kakusha', name: '二本目の矢', min: '約2分', when: 'イライラ・くやしい・カチンときた',
@@ -1197,6 +1221,28 @@
     note: '指南所の指南は、どれも医療の代わりではありません。つらさが続くときや、体調がすぐれないときは、無理をせず、休憩所の相談先へ。'
   };
 
+  // ---------- 第十四回：妖怪診断（あなたの頭に住む妖怪は？） ----------
+  const SHINDAN = {
+    qs: [
+      { y: 'nurikabe', t: 'ひとつミスすると、ぜんぶ台無しに思える' },
+      { y: 'itsumo', t: '一度うまくいかないと「いつもこうだ」と思う' },
+      { y: 'hitotsume', t: 'ほめられたことより、ダメ出しのほうが頭に残る' },
+      { y: 'magure', t: 'うまくいっても「たまたまだ」と思ってしまう' },
+      { y: 'satori', t: '相手の表情や返事から、気持ちを読みすぎてしまう' },
+      { y: 'kudan', t: 'やる前から「どうせうまくいかない」と思う' },
+      { y: 'namazu', t: '小さな心配が、頭の中でどんどん大ごとになる' },
+      { y: 'kagami', t: '不安な気がすると「やっぱり危ない」と思えてくる' },
+      { y: 'bekibouzu', t: '「〜すべき」「〜しなきゃ」が口ぐせだ' },
+      { y: 'karakasa', t: '失敗すると「自分はダメな人間だ」と思う' },
+      { y: 'obariyon', t: 'まわりの人の機嫌が悪いと、自分のせいかなと思う' },
+      { y: 'noppera', t: 'つい、人と自分をくらべてしまう' }
+    ],
+    ans: [{ v: 2, t: 'あるある' }, { v: 1, t: 'たまに' }, { v: 0, t: 'ない' }],
+    ranks: ['看板', '準看板', '準看板', '常連', '常連', 'たまに出演'],
+    calm: 'zashiki',
+    note: 'これは遊びの診断です。医学的な診断ではありません。だれの頭にも、すべての妖怪が、少しずつ住んでいます。'
+  };
+
   // ---------- 第八回：今日の三題噺 ----------
   const SANDAI = [
     { id: 'fuku', prog: 'fuku', t: '福日記に1行', past: '福をひとつ書きとめた', href: '#fuku' },
@@ -1236,7 +1282,7 @@
   window.KY_DATA = {
     YOKAI, NAGAME, TSUKKOMI, TELOPS, END_TELOP, EMOTIONS, EXAMPLE_THOUGHTS, STEMS, ACTIONS, CATEGORIES, FORTUNES, KYO_ACTION, OKITE,
     OMIKUJI_LINES, RANKS, XP, FUKU, GAME, TIPS, RISK_WORDS, RISK_REGEX, HOTLINES, SAMPLE,
-    DAIHON, VOICE_DIST, OCHI_CHECK, KOUZA_FX, FX_TEXT, FX_VOICE, HANASHI, SANDAI, SHIJIMA, MOSO, SHINAN,
+    DAIHON, VOICE_DIST, OCHI_CHECK, KOUZA_FX, FX_TEXT, FX_VOICE, HANASHI, SANDAI, SHIJIMA, MOSO, SHINAN, SHINDAN,
     yokaiById: Object.fromEntries(YOKAI.map(y => [y.id, y])),
     tsukkomiById: Object.fromEntries(TSUKKOMI.map(t => [t.id, t])),
     emotionById: Object.fromEntries(EMOTIONS.map(e => [e.id, e]))

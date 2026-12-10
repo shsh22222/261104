@@ -1088,12 +1088,25 @@
         ${gainHtml()}
         ${showNudge ? '<p class="gr-rest">3回続けて遊びました。ひと休みしませんか。水を一杯飲んだり、窓の外を眺めたり。休むのも芸のうちです。</p>' : ''}
         ${up ? `<p class="xp-gain"><strong>${esc(up)}に昇進しました</strong></p>` : ''}
-        <div class="btn-col"><button class="btn btn-primary" data-act="runStart" data-daily="${GM.daily ? 1 : 0}">もう一夜</button><button class="btn btn-ghost" data-act="gameQuit">大喜利にもどる</button></div>
+        <div class="btn-col"><button class="btn btn-primary" data-act="runStart" data-daily="${GM.daily ? 1 : 0}">もう一夜</button>${K.share ? '<button class="btn btn-ghost" data-act="runShare">結果をシェア</button>' : ''}<button class="btn btn-ghost" data-act="gameQuit">大喜利にもどる</button></div>
       </div>`;
+      LAST_RUN = { daily: !!GM.daily, score: GM.score, lanterns: Math.max(0, GM.lanterns || 0), lost: GM.lost || 0, acts: log.length, cleared, perfect };
       GM.alive = false; // ここから先はボタンだけ
       const g2 = $('#game-root .game'); if (g2) g2.classList.remove('shake');
     }
     ACT.runStart = el => { const daily = el.dataset.daily === '1'; startRun(daily); };
+    // 第十四回：今夜の百鬼夜行を、絵文字一行で（だれのスマホでも、今夜は同じ順番）
+    let LAST_RUN = null;
+    ACT.runShare = () => {
+      const r = LAST_RUN; if (!r || !K.share) return;
+      const lamps = '🏮'.repeat(Math.min(5, r.lanterns)) + '⚫'.repeat(Math.min(5, r.lost));
+      const head = r.daily ? `ココロ寄席 今夜の百鬼夜行 ${K.share.md()}` : 'ココロ寄席 百鬼夜行';
+      const line2 = r.perfect ? '提灯ひとつ消さずに、大トリ越え' : r.cleared ? '大トリ越え' : `演目 ${r.acts}/4`;
+      K.share.open({
+        title: '結果をシェア', kind: 'run', card: false,
+        build: () => ({ text: `${head}\n${lamps || '—'} ${line2}\n${r.score}点\n#ココロ寄席`, url: K.share.link('ogiri') })
+      });
+    };
 
     // ============ 単品：妖怪当て ============
     async function startQuiz(levelId, focus) {
