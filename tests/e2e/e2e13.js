@@ -139,7 +139,7 @@ const KEY = 'kokoro-yose.v1';
 
   // ---- 指南所：いまの状態から ----
   await p.goto(BASE + '#shinan'); await p.waitForTimeout(400);
-  if ((await p.$$eval('.sn-mood', e => e.length)) !== 8) errors.push('moods');
+  if ((await p.$$eval('.sn-mood:not(.sn-bamen)', e => e.length)) !== 10) errors.push('moods'); // 第十四回：ふつう・いい感じを追加（場面のチップは別）
   if ((await p.$$eval('.sn-school .sn-card', e => e.length)) !== 15) errors.push('guide cards');
   await shot(p, '10-shinan', true);
   await overflow(p, 'shinan');
