@@ -2,6 +2,8 @@
  * 笑いは、人から人へうつる。ただし、
  *   ・押すまで、何も送らない。送る中身は、送る前に、そのまま見せる。
  *   ・画像は端末の中で描く。リンクの中身は URL の # より後ろに入れる（サーバーに送られない）。
+ *   ・友だちに送るリンクは s/ の中継ページ（tools/build-share-pages.mjs で作る）。見出しの絵を出してから、本体へ移る。
+ *     診断だけは、絵をえらぶために妖怪の名前がアドレスの表に出る（シートにもそう書く）。
  *   ・リンクに芸名は入れない。つらい言葉は、シェアの代わりに休憩所へ。
  * ほかの演目からは K.share.open / K.share.link / K.share.enc / K.share.dec を使う。
  */
@@ -29,7 +31,11 @@
         return JSON.parse(new TextDecoder().decode(Uint8Array.from(bin, c => c.charCodeAt(0))));
       } catch (e) { return null; }
     }
+    // 見出しの絵が出る中継ページ。openExternalBrowser は LINE の公式の指定（LINE の中ではなく、ふだんのブラウザで開く）
     function link(view, params) {
+      const p = params || {};
+      const page = view === 'shindan' ? (p.r || 'shindan') : view === 'moso' && p.m ? 'moso' : view === 'play' && p.n ? 'manzai' : '';
+      if (page) return baseUrl().replace(/[^/]*$/, '') + 's/' + page + '.html?openExternalBrowser=1' + (p.m ? '#m=' + p.m : p.n ? '#n=' + p.n : '');
       const q = params ? new URLSearchParams(params).toString() : '';
       return baseUrl() + '#' + view + (q ? '?' + q : '');
     }
@@ -189,7 +195,7 @@
       if (prev) prev.innerHTML = `<img src="${c.toDataURL('image/png')}" alt="シェアするカード" class="sh-img"><p class="sh-hint">${canShareFiles() ? '' : '画像を長押しすると、保存やシェアができます'}</p>`;
       if (btn) btn.disabled = false;
     }
-    function shortUrl(u) { return u.length > 64 ? u.slice(0, 48) + '……（リンク）' : u; }
+    function shortUrl(u) { const page = (u.match(/^[^?#]+\/s\/\w+\.html/) || [])[0]; return page ? page + '……（リンク）' : u.length > 64 ? u.slice(0, 48) + '……（リンク）' : u; }
     function canShareFiles() {
       try { return !!(navigator.canShare && navigator.canShare({ files: [new File(['x'], 'x.png', { type: 'image/png' })] })); } catch (e) { return false; }
     }
@@ -266,7 +272,8 @@
         <div class="arrive-art" aria-hidden="true">${A.yokai('satori', 'smug')}${A.you('happy')}</div>
         <p>ココロ寄席は、頭に浮かぶネガティブなセリフを妖怪のボケにして、あなたがツッコむアプリです。登録も広告もなく、記録はこの端末の中だけに残ります。</p>
         <div class="btn-col">
-          <button class="btn btn-primary btn-block" data-act="arriveGo" data-to="manzai">自分のボケに、ツッコんでみる</button>
+          ${ACT.hjStart && K.isNewcomer() ? '<button class="btn btn-primary btn-block" data-act="arriveGo" data-to="hajime">はじめの一席（三回タップ・30秒）</button>' : ''}
+          <button class="btn ${ACT.hjStart && K.isNewcomer() ? 'btn-ghost' : 'btn-primary'} btn-block" data-act="arriveGo" data-to="manzai">自分のボケに、ツッコんでみる</button>
           ${VIEWS.shindan ? '<button class="btn btn-ghost btn-block" data-act="arriveGo" data-to="shindan">まず、妖怪診断（40秒）</button>' : ''}
           <button class="link-btn" data-act="arriveGo" data-to="home">番組を見る</button>
         </div>
@@ -278,7 +285,7 @@
       const S = K.state(); S.profile.seenIntro = true; K.save();
       closeSheet();
       const to = el.dataset.to;
-      if (to === 'manzai') ACT.startManzai(); else if (to === 'shindan') K.go('shindan'); else K.rerender();
+      if (to === 'hajime') { K.rerender(); ACT.hjStart(); } else if (to === 'manzai') ACT.startManzai(); else if (to === 'shindan') K.go('shindan'); else K.rerender();
     };
     K.onRoute((h, q) => {
       if (h === 'play' && q.get('n')) {
@@ -301,11 +308,23 @@
     window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferred = e; if (K.current() === 'home' || K.current() === 'gakuya') K.rerender(); });
     window.addEventListener('appinstalled', () => { deferred = null; });
     const standalone = () => { try { return window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true; } catch (e) { return false; } };
+    const UA = navigator.userAgent;
+    const IOS = /iPhone|iPad|iPod/.test(UA) || (/Macintosh/.test(UA) && navigator.maxTouchPoints > 1);
+    const INAPP = /\bLine\//i.test(UA) ? 'LINE' : /Instagram/.test(UA) ? 'Instagram' : /FBAN|FBAV/.test(UA) ? 'Facebook' : /Twitter/.test(UA) ? 'X' : '';
+    // LINE などの中のブラウザでは、記録がそのアプリの中に閉じこもる
+    K.inAppNotice = () => {
+      if (!INAPP || !window.KY_PWA) return '';
+      const u = location.origin + location.pathname + '?openExternalBrowser=1#' + K.current();
+      return `<p class="notice inapp">${INAPP} の中で開いています。記録を長く残すなら、ふだんのブラウザがおすすめです。${INAPP === 'LINE' ? `<a href="${esc(u)}">ブラウザで開く</a>` : '画面のすみのメニューから「ブラウザで開く」を選べます。'}</p>`;
+    };
     K.installCard = () => {
       const S = K.state();
-      if (!deferred || S.profile.installHide || standalone()) return '';
+      if ((!deferred && !(IOS && window.KY_PWA && !INAPP)) || S.profile.installHide || standalone()) return '';
       const used = S.scripts.length + ((S.shinan || {}).sessions || []).length + ((S.moso || {}).kaze || []).length + ((S.nagame || {}).sessions || []).length;
       if (used < 2) return '';
+      if (!deferred) return `<section class="install-card" aria-label="ホーム画面に置く"><p class="install-k">記録を長く残すために</p><p class="install-t">iPhone や iPad のブラウザでは、しばらく開かないと、記録が消えることがあります。ホーム画面に置いておくと安心です。</p>
+        <ol class="install-steps"><li>下のボタンで、いまの記録をコピー</li><li>共有ボタン（□に↑）から「ホーム画面に追加」</li><li>置いたアイコンから開いて、楽屋の「記録を読み込む」に貼る</li></ol>
+        <div class="btn-row"><button class="btn btn-small btn-primary" data-act="exportData">記録をコピーする</button><button class="btn btn-small btn-ghost" data-act="installHide">今はいい</button></div></section>`;
       return `<section class="install-card" aria-label="ホーム画面に置く"><p class="install-k">ホーム画面に置く</p><p class="install-t">アイコンをタップするだけで、寄席が開きます。電波がなくても使えます。</p>
         <div class="btn-row"><button class="btn btn-small btn-primary" data-act="installGo">置く</button><button class="btn btn-small btn-ghost" data-act="installHide">今はいい</button></div></section>`;
     };
@@ -314,8 +333,7 @@
     function installHelp() {
       if (!window.KY_PWA || standalone()) return '';
       if (deferred) return '<p class="invite-k">ホーム画面に置く</p><button class="btn btn-ghost btn-small" data-act="installGo">ホーム画面に置く</button>';
-      const ios = /iPhone|iPad|iPod/.test(navigator.userAgent);
-      return `<p class="invite-k">ホーム画面に置く</p><p class="muted small">${ios ? 'Safari の共有ボタン（□に↑）から「ホーム画面に追加」を選ぶと、アプリのように開けます。' : 'ブラウザのメニューから「ホーム画面に追加」（または「アプリをインストール」）を選ぶと、アプリのように開けます。'}</p>`;
+      return `<p class="invite-k">ホーム画面に置く</p><p class="muted small">${IOS ? '共有ボタン（□に↑）から「ホーム画面に追加」を選ぶと、アプリのように開けます。記録は別になるので、いまの記録は「書き出す」と「読み込む」で引っ越してください。' : 'ブラウザのメニューから「ホーム画面に追加」（または「アプリをインストール」）を選ぶと、アプリのように開けます。'}</p>`;
     }
     K.gakuyaShare = () => `<section class="panel invite" aria-labelledby="g-invite-h">
       <h2 id="g-invite-h" class="panel-title">友だちに教える</h2>

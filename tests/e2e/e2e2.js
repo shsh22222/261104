@@ -2,7 +2,7 @@
 const { chromium } = require('playwright');
 const path = require('path');
 const OUT = require('path').join(__dirname, 'out'); require('fs').mkdirSync(OUT, { recursive: true });
-const BASE = 'http://127.0.0.1:8765/index.html';
+const BASE = process.env.BASE || 'http://127.0.0.1:8765/index.html';
 
 (async () => {
   const browser = await chromium.launch();

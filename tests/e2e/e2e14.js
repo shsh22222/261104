@@ -34,7 +34,7 @@ const dec = s => { let b = s.replace(/-/g, '+').replace(/_/g, '/'); while (b.len
 
   // ============ 1. はじめての人：紹介から、妖怪診断へ ============
   const ctx = await newCtx();
-  await ctx.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: 'http://127.0.0.1:8765' });
+  await ctx.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: new URL(BASE).origin });
   const p = await ctx.newPage();
   watch(p, 'main');
   await p.goto(BASE);
@@ -93,14 +93,14 @@ const dec = s => { let b = s.replace(/-/g, '+').replace(/_/g, '/'); while (b.len
   const shText = await p.textContent('#shText');
   if (!shText.includes(names.satori) || !shText.includes('#妖怪診断')) errors.push('share text ' + shText);
   const shUrl = await p.textContent('#shUrl');
-  if (!shUrl.includes('#shindan?r=satori')) errors.push('share url ' + shUrl);
+  if (!shUrl.includes('/s/satori.html')) errors.push('share url ' + shUrl);
   if (!(await p.textContent('.sh-sheet')).includes('回答や名前は入りません')) errors.push('privacy note missing');
   if (await p.$eval('#shImgBtn', b => b.disabled)) errors.push('image button disabled after draw');
   await shot(p, '04-share');
   await p.click('[data-act="shCopy"]');
   await p.waitForTimeout(300);
   const clip = await p.evaluate(() => navigator.clipboard.readText().catch(() => ''));
-  if (!clip.includes('https://shsh22222.github.io/261104/#shindan?r=satori')) errors.push('clipboard ' + clip);
+  if (!clip.includes('https://shsh22222.github.io/261104/s/satori.html')) errors.push('clipboard ' + clip);
   S = await state(p);
   if (!S.shares || S.shares.shindan !== 1) errors.push('share count ' + JSON.stringify(S.shares));
   await closeSheets(p);
@@ -214,7 +214,7 @@ const dec = s => { let b = s.replace(/-/g, '+').replace(/_/g, '/'); while (b.len
   await shot(p, '07-manzai-share');
   await p.click('[data-act="shCopy"]'); await p.waitForTimeout(300);
   const mclip = await p.evaluate(() => navigator.clipboard.readText().catch(() => ''));
-  const mm = mclip.match(/#play\?n=([A-Za-z0-9_-]+)/);
+  const mm = mclip.match(/\/s\/manzai\.html\?openExternalBrowser=1#n=([A-Za-z0-9_-]+)/);
   if (!mm) errors.push('manzai link missing ' + mclip);
   else {
     const d = dec(mm[1]);
@@ -255,7 +255,7 @@ const dec = s => { let b = s.replace(/-/g, '+').replace(/_/g, '/'); while (b.len
   await shot(p, '08-moso-share');
   await p.click('[data-act="shCopy"]'); await p.waitForTimeout(300);
   const oclip = await p.evaluate(() => navigator.clipboard.readText().catch(() => ''));
-  const om = oclip.match(/#moso\?m=([A-Za-z0-9_-]+)/);
+  const om = oclip.match(/\/s\/moso\.html\?openExternalBrowser=1#m=([A-Za-z0-9_-]+)/);
   if (!om) errors.push('moso link missing');
   else {
     const d = dec(om[1]);
@@ -328,7 +328,7 @@ const dec = s => { let b = s.replace(/-/g, '+').replace(/_/g, '/'); while (b.len
   await closeSheets(p);
   await p.click('[data-act="inviteShindan"]'); await p.waitForTimeout(300);
   if (await p.$('#shPrev')) errors.push('text-only share shows preview');
-  if (!(await p.textContent('#shUrl')).includes('#shindan')) errors.push('invite shindan url');
+  if (!(await p.textContent('#shUrl')).includes('/s/shindan.html')) errors.push('invite shindan url');
   await closeSheets(p);
   // ホーム画面に置く案内（ブラウザが置ける合図を出したときだけ）
   await p.click('.tab[data-tab="home"]'); await p.waitForTimeout(300);

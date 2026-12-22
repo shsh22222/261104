@@ -2,7 +2,9 @@
 // 使い方: node tests/run.mjs            （全部）
 //         node tests/run.mjs e2e9 e2e8  （指定したものだけ）
 // 必要なもの: Node.js と Playwright（require('playwright') が使えること）
-// アプリを 127.0.0.1:8765 で配信し、tests/e2e/*.js を1本ずつ順に実行します（並列にすると、時間に依存するテストが不安定になるため）。
+// アプリを 127.0.0.1:8765 で配信し、tests/e2e/*.js を3本ずつ並べて実行します（JOBS=1 で1本ずつ）。
+// 並べたときに落ちたものは、最後に1本ずつやり直します。時間に依存するテストが、混雑で落ちることがあるためです。
+// やり直して通ったものは「やり直しで OK」と表示します。
 // スクリーンショットは tests/e2e/out/ に出ます（git には入れません）。
 import { createServer } from 'node:http';
 import { readFile, readdir } from 'node:fs/promises';
@@ -13,7 +15,7 @@ import { fileURLToPath } from 'node:url';
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const dir = join(root, 'tests', 'e2e');
 const PORT = 8765;
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.svg': 'image/svg+xml', '.png': 'image/png' };
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg' };
 
 const server = createServer(async (req, res) => {
   try {
@@ -44,13 +46,15 @@ const want = process.argv.slice(2);
 const all = (await readdir(dir)).filter(f => /^e2e.*\.js$/.test(f)).map(f => f.replace(/\.js$/, '')).sort();
 const list = want.length ? all.filter(n => want.includes(n)) : all;
 await new Promise(r => server.listen(PORT, '127.0.0.1', r));
+const JOBS = Math.max(1, +(process.env.JOBS || 3));
+const show = r => { console.log(`${r.ok ? (r.again ? 'やり直しで OK' : 'OK') : 'NG'} ${r.name}（${r.sec}秒）`); if (!r.ok) console.log(r.out.split('\n').slice(-25).join('\n')); };
 const results = [];
-for (const name of list) {
-  process.stdout.write(`▶ ${name} … `);
-  const r = await runOne(name);
-  results.push(r);
-  console.log(`${r.ok ? 'OK' : 'NG'}（${r.sec}秒）`);
-  if (!r.ok) console.log(r.out.split('\n').slice(-25).join('\n'));
+const queue = list.slice();
+await Promise.all(Array.from({ length: Math.min(JOBS, list.length) }, async () => {
+  while (queue.length) { const r = await runOne(queue.shift()); results.push(r); show(r); }
+}));
+if (JOBS > 1 && list.length > 1) {
+  for (let i = 0; i < results.length; i++) if (!results[i].ok) { results[i] = { ...(await runOne(results[i].name)), again: true }; show(results[i]); }
 }
 server.close();
 const ng = results.filter(r => !r.ok);

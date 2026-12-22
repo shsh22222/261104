@@ -1,5 +1,5 @@
 /* ココロ寄席 ― オフライン用のサービスワーカー（アプリ本体だけをキャッシュ） */
-const CACHE = 'kokoro-yose-v15';
+const CACHE = 'kokoro-yose-v16';
 const SHELL = [
   './',
   './index.html',
@@ -16,6 +16,8 @@ const SHELL = [
   './js/shinan.js',
   './js/share.js',
   './js/shindan.js',
+  './js/hajime.js',
+  './js/tezawari.js',
   './js/app.js',
   './manifest.webmanifest',
   './icons/icon.svg',
@@ -44,7 +46,7 @@ self.addEventListener('fetch', e => {
     e.respondWith(
       fetch(req)
         .then(res => { const copy = res.clone(); caches.open(CACHE).then(c => c.put(req, copy)); return res; })
-        .catch(() => caches.match(req).then(r => r || caches.match('./index.html')))
+        .catch(() => caches.match(req).then(r => r || (/\/s\//.test(url.pathname) ? Response.redirect('../') : caches.match('./index.html'))))
     );
   } else if (url.hostname === 'fonts.googleapis.com' || url.hostname === 'fonts.gstatic.com') {
     // フォント：キャッシュ優先

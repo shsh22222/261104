@@ -366,6 +366,7 @@
     const s = sheets.pop();
     if (!s) return;
     s.wrap.classList.remove('open');
+    s.wrap.classList.add('closing');
     setTimeout(() => s.wrap.remove(), 240);
     if (!sheets.length && !overlayOpen()) document.body.classList.remove('no-scroll');
     if (s.onClose) s.onClose();
@@ -373,7 +374,7 @@
   }
   function closeAllSheets() { while (sheets.length) closeSheet(); }
   function overlayOpen() {
-    return ['stage-root', 'calm-root', 'game-root', 'hanashi-root', 'shijima-root', 'moso-root', 'shinan-root'].some(id => { const el = document.getElementById(id); return !!(el && el.childElementCount); });
+    return ['stage-root', 'calm-root', 'game-root', 'hanashi-root', 'shijima-root', 'moso-root', 'shinan-root', 'hajime-root'].some(id => { const el = document.getElementById(id); return !!(el && el.childElementCount); });
   }
   function confirmSheet(msg, yesLabel, onYes) {
     openSheet(`<div class="confirm"><p class="confirm-msg">${esc(msg)}</p>
@@ -576,6 +577,9 @@
       </div>
     </section>
 
+    ${CORE.inAppNotice ? CORE.inAppNotice() : ''}
+    ${CORE.hajimeCard ? CORE.hajimeCard() : ''}
+
     ${draft ? '<button class="resume-draft" data-act="startManzai"><span>書きかけのネタがあります</span><b>続きから</b></button>' : ''}
     <section class="seat-pick" aria-labelledby="seat-h">
       <div class="seat-head"><h2 id="seat-h" class="seat-q">いま、頭の中は？</h2>
@@ -603,11 +607,7 @@
       </div>
     </section>
 
-    ${sandaiCard()}
-
-    ${timeCard()}
-
-    ${CORE.hitoShinan ? CORE.hitoShinan() : ''}
+    ${dailyCards()}
 
     ${CORE.installCard ? CORE.installCard() : ''}
 
@@ -684,7 +684,7 @@
     </details>
 
     <aside class="kobanashi" aria-label="今日の小噺"><p class="kobanashi-k">今日の小噺</p><p class="kobanashi-t">${esc(tip)}</p></aside>
-    ${S.scripts.length === 0 ? `<section class="first-show"><p>はじめての方は、まず見本の漫才をどうぞ。1分で終わります。</p><div class="btn-row"><button class="btn btn-ghost" data-act="playSample">見本の漫才を観る</button><button class="btn btn-ghost" data-act="daihonOpen">台本のしくみを読む</button></div>${VIEWS.shindan ? '<a class="shindan-link" href="#shindan"><b>妖怪診断</b><span>あなたの頭に住む妖怪は？ 12問・40秒</span></a>' : ''}</section>` : ''}
+    ${S.scripts.length === 0 ? `<section class="first-show"><p>先に観てみたい方は、見本の漫才をどうぞ。1分で終わります。</p><div class="btn-row"><button class="btn btn-ghost" data-act="playSample">見本の漫才を観る</button><button class="btn btn-ghost" data-act="daihonOpen">台本のしくみを読む</button></div>${VIEWS.shindan ? '<a class="shindan-link" href="#shindan"><b>妖怪診断</b><span>あなたの頭に住む妖怪は？ 12問・40秒</span></a>' : ''}</section>` : ''}
     `;
   };
 
@@ -744,6 +744,15 @@
       ${all ? `<p class="sandai-story">${items.map(x => esc(x.past)).join('。')}。<br>――今日の一席、お後がよろしいようで。</p>`
         : '<p class="sandai-note">三つそろうと、今日の一席ができあがります。お題は毎日かわります。連続記録はありません。</p>'}
     </section>`;
+  }
+
+  // 毎日の楽しみ。まだ何もしていない人には、たたんで見せる（第十五回：消さずに、たたむ）
+  function dailyCards() {
+    const cards = `${sandaiCard()}
+    ${timeCard()}
+    ${CORE.hitoShinan ? CORE.hitoShinan() : ''}`;
+    if (!(CORE.isNewcomer && CORE.isNewcomer())) return cards;
+    return `<details class="daily-fold"><summary><b>毎日の楽しみ</b><span>三題噺・今日の入口・ひと指南</span></summary><div class="daily-in">${cards}</div></details>`;
   }
 
   // 時間帯で変わる入口（朝はお題、夜は福日記とおやすみ席）
@@ -2493,7 +2502,7 @@
     </section>
     <section class="panel about" aria-labelledby="g-about-h">
       <h2 id="g-about-h" class="panel-title">ココロ寄席について</h2>
-      <p>ココロ寄席は、認知行動療法（CBT）の技法を「寄席の演目」に仕立てたセルフケアの道具です。臨床心理士、精神科医、ゲームデザイナー、漫才作家、民俗学者、神経科学者、行動経済学者、即興演劇の演出家、UXデザイナー、当事者のピアサポーター、マインドフルネス講師、睡眠専門医、プロダクトデザイナー、落語家、ユーモア研究者、スキーマ療法家、放送作家の視点で、3回の設計会議を重ねてつくりました。</p>
+      <p>ココロ寄席は、認知行動療法（CBT）などの考え方を「寄席の演目」に仕立てたセルフケアの道具です。心理学やデザインなど、いろいろな立場の<strong>架空の専門家どうしの議論</strong>という形で、設計を練ってきました。<strong>実在の専門家の監修や、効果の検証は受けていません。</strong></p>
       <p class="fiction-note">出来事は本物。でも、頭の中のセリフには、いつも脚色が入っています。※この考えはフィクションです。</p>
       <h3>演目とCBTの対応</h3>
       <dl class="map">
@@ -2510,7 +2519,8 @@
         <li>笑うのは考え。あなたではありません。</li>
         <li>妖怪は退治しません。手なずけます。</li>
         <li>連続記録はつくりません。間があいても「おかえり」です。</li>
-        <li>おみくじは何度でも引き直せます。課金はありません。</li>
+        <li>おみくじに引き直しはありません。でも、無理な日は、いつでも降りられます。</li>
+        <li>広告も課金も、使った人を数えるしくみもありません。</li>
         <li>しんどい言葉に気づいたら、笑いを止めます。</li>
         <li>考えを止めることは目標にしません。気づけたら、それで一本です。</li>
       </ul>
@@ -2607,6 +2617,12 @@
     openSheet(`<div class="sos">
       <h2 class="sheet-title">仲入り ― 休憩所</h2>
       <p>ここでは、笑わなくて大丈夫です。</p>
+      <section class="sos-now" aria-labelledby="sos-n-h">
+        <h3 id="sos-n-h">いま、だれかと話したい</h3>
+        <p class="sos-now-s">24時間・通話無料</p>
+        <div class="sos-now-btns">${D.HOTLINES.filter(h => h.now).map(h => `<a class="btn btn-primary" href="tel:${h.tel.replace(/-/g, '')}"><span>${esc(h.name)}</span><small>${esc(h.tel)}</small></a>`).join('')}</div>
+        <a class="sos-chat" href="${D.SNS_SOUDAN}" target="_blank" rel="noopener">電話が苦手なとき：チャット・SNSの相談先（厚生労働省）</a>
+      </section>
       <section class="sos-block" aria-labelledby="sos-b-h">
         <h3 id="sos-b-h">ちょうちん呼吸</h3>
         <p class="muted small">4秒吸って、4秒とめて、6秒かけて吐く。ちょうちんに合わせて、4回。</p>
@@ -2625,7 +2641,7 @@
         <button class="btn btn-ghost btn-block" data-act="sosShinan">指南所へ</button>
       </section>` : ''}
       <section class="sos-block" aria-labelledby="sos-h-h">
-        <h3 id="sos-h-h">話せる場所</h3>
+        <h3 id="sos-h-h">話せる場所（一覧）</h3>
         <p class="muted small">ひとりで抱えなくていい。話すのが苦手でも、聞いてくれる人がいます。</p>
         <ul class="hotlines">${D.HOTLINES.map((h, i) => `<li>
           <p class="hl-name">${esc(h.name)}</p>
@@ -2671,6 +2687,15 @@
       <div class="intro-art">${A.yokai('satori', 'smug')}${A.mic()}${A.you('norm')}</div>
       <h2 class="sheet-title">ようこそ、ココロ寄席へ</h2>
       <p>頭の中に浮かぶネガティブなセリフは、妖怪のしわざ。あなたは<strong>ツッコミ担当</strong>です。妖怪のボケにツッコんで、ふたりで漫才にしてしまいましょう。</p>
+      <div class="btn-col">
+        ${ACT.hjStart ? '<button class="btn btn-primary btn-big" data-act="introHajime">はじめの一席<small>三回タップするだけ・30秒</small></button>' : ''}
+        <button class="btn btn-ghost" data-act="introStart">番組を見る</button>
+      </div>
+      <div class="intro-more">
+        ${VIEWS.shindan ? '<button class="link-btn" data-act="introShindan">妖怪診断から（40秒）</button>' : ''}
+        <button class="link-btn" data-act="introSample">見本の漫才を観る</button>
+      </div>
+      <details class="intro-set"><summary>芸名と、ツッコミの口調をえらぶ</summary>
       <div class="field"><label for="introName">あなたの芸名</label><input type="text" id="introName" maxlength="16" value="${esc(S.profile.name)}" autocomplete="off"></div>
       <fieldset class="field"><legend>ツッコミの口調</legend>
         <div class="seg style-seg">
@@ -2678,10 +2703,7 @@
           <label><input type="radio" name="introStyle" value="kansai"${styleOf() === 'kansai' ? ' checked' : ''}><span><b>キレキレ関西</b><small>「証拠あるんかい！」</small></span></label>
         </div>
         <p class="muted small">あとから楽屋で変えられます。</p>
-      </fieldset>
-      <div class="btn-col"><button class="btn btn-primary" data-act="introStart">はじめる</button>
-      <button class="btn btn-ghost" data-act="introSample">まず見本の漫才を観る</button>
-      ${VIEWS.shindan ? '<button class="btn btn-ghost" data-act="introShindan">妖怪診断から（40秒）</button>' : ''}</div>
+      </fieldset></details>
       <p class="disclaimer">ココロ寄席は、認知行動療法（CBT）の考え方を使ったセルフケアの道具です。医療の代わりではありません。記録はこの端末の中だけに保存されます。</p>
     </div>`, { label: 'ようこそ' });
   }
@@ -2693,6 +2715,7 @@
   }
   ACT.introStart = () => { introSave(); closeSheet(); rerender(); Sfx.pop(); };
   ACT.introSample = () => { introSave(); closeSheet(); rerender(); startPerformance(D.SAMPLE, {}); };
+  ACT.introHajime = () => { introSave(); closeSheet(); rerender(); ACT.hjStart(); };
   ACT.introShindan = () => { introSave(); closeSheet(); go('shindan'); };
 
   // ============ イベント ============
@@ -2726,7 +2749,7 @@
   document.addEventListener('keydown', e => {
     if (e.key === 'Escape') {
       if (sheets.length) closeSheet();
-      else if (ST) closeStage();
+      else if (ST) ACT.stageClose();
     } else if (ST && (e.key === 'ArrowRight' || e.key === ' ') && !(document.activeElement && /^(BUTTON|A|INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName))) {
       e.preventDefault(); stageNext();
     }

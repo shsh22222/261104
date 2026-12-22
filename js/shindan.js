@@ -90,6 +90,7 @@
       <div class="btn-col sd-cta">
         ${calm ? '<a class="btn btn-primary btn-block" href="#fuku">福日記をひらく</a>' : '<button class="btn btn-primary btn-block" data-act="sdManzai">この妖怪に、ツッコんでみる</button>'}
         <button class="btn btn-ghost btn-block" data-act="sdShare">結果をシェア</button>
+        ${K.inAppNotice ? K.inAppNotice() : ''}
         <div class="btn-row sd-cta-sub"><a class="link-btn" href="#zukan">妖怪図鑑へ</a><button class="link-btn" data-act="sdStart">もう一度</button></div>
       </div>`;
     }
@@ -151,7 +152,7 @@
       const ban = SD.res.ban.slice(1, 4).map((b, i) => `${SD_DATA.ranks[i + 1]}　${D.yokaiById[b.id].name}`).join('\n');
       K.share.open({
         title: '診断の結果をシェア', kind: 'shindan',
-        linkNote: 'リンクには、看板妖怪だけが入ります。回答や名前は入りません。',
+        linkNote: 'リンクに入るのは、看板妖怪の名前だけです（見出しの絵を出すため）。回答や名前は入りません。',
         build: () => ({
           card: { theme: 'shindan', tag: '#妖怪診断', blocks: [
             { k: 'eyebrow', t: calm ? 'いまの頭の看板は' : 'わたしの頭の看板妖怪', size: 36 },

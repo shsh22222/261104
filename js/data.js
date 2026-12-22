@@ -567,7 +567,7 @@
     { min: 500, name: '名人' }
   ];
 
-  const XP = { manzai: 15, omikujiDone: 8, nagame: 10, geso: 5, gesoBack: 8, kizuki: 1, fukuFind: 2, fukuGood: 10, savor: 3, game: 5, hanashi: 12, okashi: 2, shijima: 6, hitoiki: 1, quick: 8, moso: 6, mosoNote: 1, shinan: 6, shindan: 5 };
+  const XP = { manzai: 15, omikujiDone: 8, nagame: 10, geso: 5, gesoBack: 8, kizuki: 1, fukuFind: 2, fukuGood: 10, savor: 3, game: 5, hanashi: 12, okashi: 2, shijima: 6, hitoiki: 1, quick: 8, moso: 6, mosoNote: 1, shinan: 6, shindan: 5, hajime: 5 };
 
   // ---------- 大喜利（ゲームモード） ----------
   const GAME = {
@@ -780,10 +780,12 @@
   // 2026年時点の公的な相談窓口。番号は変わる場合がある。
   const HOTLINES = [
     { name: 'こころの健康相談統一ダイヤル', tel: '0570-064-556', note: 'お住まいの都道府県・政令市の窓口につながります' },
-    { name: 'よりそいホットライン', tel: '0120-279-338', note: '24時間・通話無料' },
-    { name: 'いのちの電話（ナビダイヤル）', tel: '0570-783-556', note: '受付時間は地域により異なります' },
-    { name: '#いのちSOS', tel: '0120-061-338', note: '通話無料' }
+    { name: 'よりそいホットライン', tel: '0120-279-338', note: '24時間・通話無料（福島県からは 0120-279-226）', now: true },
+    { name: '#いのちSOS', tel: '0120-061-338', note: '24時間・通話無料', now: true },
+    { name: 'いのちの電話', tel: '0120-783-556', note: '通話無料。毎日16時〜21時（毎月10日は朝8時から翌朝8時まで）' },
+    { name: 'いのちの電話（ナビダイヤル）', tel: '0570-783-556', note: '通話料がかかります。受付時間は地域により異なります' }
   ];
+  const SNS_SOUDAN = 'https://www.mhlw.go.jp/mamorouyokokoro/soudan/sns/';
 
   // ---------- 第七回：台本の地図（セリフの位置づけ） ----------
   // dist：頭の声との距離（0 くっついている 〜 4 えらべる）
@@ -1282,7 +1284,7 @@
   window.KY_DATA = {
     YOKAI, NAGAME, TSUKKOMI, TELOPS, END_TELOP, EMOTIONS, EXAMPLE_THOUGHTS, STEMS, ACTIONS, CATEGORIES, FORTUNES, KYO_ACTION, OKITE,
     OMIKUJI_LINES, RANKS, XP, FUKU, GAME, TIPS, RISK_WORDS, RISK_REGEX, HOTLINES, SAMPLE,
-    DAIHON, VOICE_DIST, OCHI_CHECK, KOUZA_FX, FX_TEXT, FX_VOICE, HANASHI, SANDAI, SHIJIMA, MOSO, SHINAN, SHINDAN,
+    DAIHON, VOICE_DIST, OCHI_CHECK, KOUZA_FX, FX_TEXT, FX_VOICE, HANASHI, SANDAI, SHIJIMA, MOSO, SHINAN, SHINDAN, SNS_SOUDAN,
     yokaiById: Object.fromEntries(YOKAI.map(y => [y.id, y])),
     tsukkomiById: Object.fromEntries(TSUKKOMI.map(t => [t.id, t])),
     emotionById: Object.fromEntries(EMOTIONS.map(e => [e.id, e]))
