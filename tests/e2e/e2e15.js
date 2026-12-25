@@ -147,7 +147,7 @@ const noWide = async (p, label) => { const w = await p.evaluate(() => [document.
   // ---- 中継ページ：全部、絵があって、正しい場所へ移る ----
   const root = join(__dirname, '..', '..', 's');
   const pages = readdirSync(root).filter(f => f.endsWith('.html')).map(f => f.slice(0, -5));
-  is('中継ページの数', pages.length, 16);
+  is('中継ページの数', pages.length, 17);
   const imgs = readdirSync(join(root, 'img'));
   pages.forEach(n => { const h = readFileSync(join(root, n + '.html'), 'utf8'); if (!imgs.includes(n + '.jpg') || !h.includes(`/s/img/${n}.jpg`) || !h.includes('summary_large_image')) errors.push('中継 ' + n); });
   const r = await mk({});

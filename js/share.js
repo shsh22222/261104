@@ -34,8 +34,8 @@
     // 見出しの絵が出る中継ページ。openExternalBrowser は LINE の公式の指定（LINE の中ではなく、ふだんのブラウザで開く）
     function link(view, params) {
       const p = params || {};
-      const page = view === 'shindan' ? (p.r || 'shindan') : view === 'moso' && p.m ? 'moso' : view === 'play' && p.n ? 'manzai' : '';
-      if (page) return baseUrl().replace(/[^/]*$/, '') + 's/' + page + '.html?openExternalBrowser=1' + (p.m ? '#m=' + p.m : p.n ? '#n=' + p.n : '');
+      const page = view === 'shindan' ? (p.r || 'shindan') : view === 'moso' && p.m ? 'moso' : view === 'play' && p.n ? 'manzai' : view === 'kyo' && p.e ? 'kyo' : '';
+      if (page) return baseUrl().replace(/[^/]*$/, '') + 's/' + page + '.html?openExternalBrowser=1' + (p.m ? '#m=' + p.m : p.n ? '#n=' + p.n : p.e ? '#e=' + p.e : '');
       const q = params ? new URLSearchParams(params).toString() : '';
       return baseUrl() + '#' + view + (q ? '?' + q : '');
     }

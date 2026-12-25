@@ -35,7 +35,7 @@ const KEY = 'kokoro-yose.v1';
   if (!(await p.$('.seat-head .moso-pill'))) errors.push('moso pill missing');
   if (!(await p.$('.quick-row .shinan-btn'))) errors.push('shinan button missing');
   const sum = await p.textContent('.bangumi-sum-s');
-  if (!sum.includes('11')) errors.push('program count ' + sum);
+  if (!sum.includes('12')) errors.push('program count ' + sum);
   await p.click('.bangumi-sum'); await p.waitForTimeout(200);
   const prog = await p.textContent('.program');
   if (!prog.includes('妄想見物') || !prog.includes('指南所') || !prog.includes('別館')) errors.push('program items missing');

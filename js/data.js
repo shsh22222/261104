@@ -567,7 +567,7 @@
     { min: 500, name: '名人' }
   ];
 
-  const XP = { manzai: 15, omikujiDone: 8, nagame: 10, geso: 5, gesoBack: 8, kizuki: 1, fukuFind: 2, fukuGood: 10, savor: 3, game: 5, hanashi: 12, okashi: 2, shijima: 6, hitoiki: 1, quick: 8, moso: 6, mosoNote: 1, shinan: 6, shindan: 5, hajime: 5 };
+  const XP = { manzai: 15, omikujiDone: 8, nagame: 10, geso: 5, gesoBack: 8, kizuki: 1, fukuFind: 2, fukuGood: 10, savor: 3, game: 5, hanashi: 12, okashi: 2, shijima: 6, hitoiki: 1, quick: 8, moso: 6, mosoNote: 1, shinan: 6, shindan: 5, hajime: 5, kyo: 5 };
 
   // ---------- 大喜利（ゲームモード） ----------
   const GAME = {

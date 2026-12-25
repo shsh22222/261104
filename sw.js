@@ -1,5 +1,5 @@
 /* ココロ寄席 ― オフライン用のサービスワーカー（アプリ本体だけをキャッシュ） */
-const CACHE = 'kokoro-yose-v16';
+const CACHE = 'kokoro-yose-v17';
 const SHELL = [
   './',
   './index.html',
@@ -17,6 +17,8 @@ const SHELL = [
   './js/share.js',
   './js/shindan.js',
   './js/hajime.js',
+  './js/nagaya.js',
+  './js/kyo.js',
   './js/tezawari.js',
   './js/app.js',
   './manifest.webmanifest',

@@ -47,6 +47,7 @@
       moso: { days: {}, kaze: [], total: 0 },
       shinan: { sessions: [] },
       shindan: { history: [] },
+      kyo: { n: 0, ep: 0, last: null, lastId: null, ends: {} },
       shares: {}
     };
   }
@@ -69,7 +70,7 @@
     p = migrate(p);
     const f = fresh();
     const out = Object.assign(f, p);
-    ['profile', 'nagame', 'fuku', 'game', 'hanashi', 'shijima', 'moso', 'shinan', 'shindan'].forEach(k => { out[k] = Object.assign(fresh()[k], p[k] || {}); });
+    ['profile', 'nagame', 'fuku', 'game', 'hanashi', 'shijima', 'moso', 'shinan', 'shindan', 'kyo'].forEach(k => { out[k] = Object.assign(fresh()[k], p[k] || {}); });
     ['scripts', 'omikuji', 'myActions', 'prophecies'].forEach(k => { if (!Array.isArray(out[k])) out[k] = []; });
     ['yokai', 'legends', 'golden', 'netaSeen', 'shares'].forEach(k => { if (!out[k] || typeof out[k] !== 'object') out[k] = {}; });
     if (typeof out.xp !== 'number') out.xp = 0;
@@ -374,7 +375,7 @@
   }
   function closeAllSheets() { while (sheets.length) closeSheet(); }
   function overlayOpen() {
-    return ['stage-root', 'calm-root', 'game-root', 'hanashi-root', 'shijima-root', 'moso-root', 'shinan-root', 'hajime-root'].some(id => { const el = document.getElementById(id); return !!(el && el.childElementCount); });
+    return ['stage-root', 'calm-root', 'game-root', 'hanashi-root', 'shijima-root', 'moso-root', 'shinan-root', 'hajime-root', 'kyo-root'].some(id => { const el = document.getElementById(id); return !!(el && el.childElementCount); });
   }
   function confirmSheet(msg, yesLabel, onYes) {
     openSheet(`<div class="confirm"><p class="confirm-msg">${esc(msg)}</p>
@@ -515,7 +516,7 @@
     v.innerHTML = VIEWS[name]();
     v.dataset.view = name;
     $$('[data-tab]').forEach(t => {
-      const on = t.dataset.tab === name || (name === 'manzai' && t.dataset.tab === 'home') || (name === 'omikuji' && t.dataset.tab === 'home') || (name === 'mochineta' && t.dataset.tab === 'neta') || (['hanashi', 'shijima', 'moso', 'shinan'].includes(name) && t.dataset.tab === 'home') || (name === 'shindan' && t.dataset.tab === 'zukan');
+      const on = t.dataset.tab === name || (name === 'manzai' && t.dataset.tab === 'home') || ((name === 'omikuji' || name === 'kyo') && t.dataset.tab === 'home') || (name === 'mochineta' && t.dataset.tab === 'neta') || (['hanashi', 'shijima', 'moso', 'shinan'].includes(name) && t.dataset.tab === 'home') || (name === 'shindan' && t.dataset.tab === 'zukan');
       t.classList.toggle('is-active', on);
       if (on) t.setAttribute('aria-current', 'page'); else t.removeAttribute('aria-current');
     });
@@ -549,6 +550,7 @@
     const gesoDue = (S.nagame.geso || []).filter(g => g.status === 'held' && new Date(g.due) <= new Date()).length;
     const tip = D.TIPS[Math.floor(Date.now() / 864e5) % D.TIPS.length];
     const draft = S.draft && S.draft.thought && S.draft.phase === 'edit';
+    const newcomer = !!(CORE.isNewcomer && CORE.isNewcomer()) && !(S.kyo && S.kyo.n);
     const h = new Date().getHours();
     const seki = h < 5 ? '深夜席' : h < 11 ? '朝席' : h < 17 ? '昼席' : '夜席';
     return `
@@ -579,6 +581,7 @@
 
     ${CORE.inAppNotice ? CORE.inAppNotice() : ''}
     ${CORE.hajimeCard ? CORE.hajimeCard() : ''}
+    ${CORE.kyoCard && !newcomer ? CORE.kyoCard() : ''}
 
     ${draft ? '<button class="resume-draft" data-act="startManzai"><span>書きかけのネタがあります</span><b>続きから</b></button>' : ''}
     <section class="seat-pick" aria-labelledby="seat-h">
@@ -607,6 +610,7 @@
       </div>
     </section>
 
+    ${CORE.kyoCard && newcomer ? CORE.kyoCard() : ''}
     ${dailyCards()}
 
     ${CORE.installCard ? CORE.installCard() : ''}
@@ -614,6 +618,7 @@
     <details class="bangumi bangumi-fold"${S.profile.programOpen ? ' open' : ''}>
       <summary class="bangumi-sum" data-act="programFold"><span class="bangumi-sum-t">番組表</span><span class="bangumi-sum-s">すべての演目（${PROGRAM_COUNT}）</span></summary>
       <ol class="program">
+        <li><a class="act act-kyo" href="#kyo"><span class="act-no">日</span><span class="act-body"><span class="act-name">頭の中長屋</span><span class="act-desc">毎日ひとつ、話が進む。考えは店子、大家はあなた</span></span><span class="act-art">${A.yokai('kudan', 'smug')}</span></a></li>
         <li><button class="act act-main" data-act="startManzai">
           <span class="act-no">一</span>
           <span class="act-body"><span class="act-name">妖怪漫才</span>
@@ -688,7 +693,7 @@
     `;
   };
 
-  const PROGRAM_COUNT = 11;
+  const PROGRAM_COUNT = 12;
   ACT.programFold = el => { const d = el.closest('details'); S.profile.programOpen = !(d && d.open); save(); };
 
   // ============ 第八回：今日の三題噺（毎日かわる三つのお題。連続記録はつけない） ============
@@ -2780,7 +2785,7 @@
     save();
     applyFont();
     Voice.init();
-    const arrival = /[?&](n|m|r)=/.test(location.hash || ''); // 届いたリンク（route がすぐ中身を消すので、先に見ておく）
+    const arrival = /[?&](n|m|r|e)=/.test(location.hash || ''); // 届いたリンク（route がすぐ中身を消すので、先に見ておく）
     route();
     if (!S.profile.seenIntro && !arrival) setTimeout(openIntro, 350);
   }

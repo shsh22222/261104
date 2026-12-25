@@ -8,7 +8,7 @@
 (function () {
   'use strict';
   (window.KY_EXT = window.KY_EXT || []).push(function (K) {
-    const ROOTS = ['sheet-root', 'stage-root', 'calm-root', 'game-root', 'hanashi-root', 'shijima-root', 'moso-root', 'shinan-root', 'hajime-root'];
+    const ROOTS = ['sheet-root', 'stage-root', 'calm-root', 'game-root', 'hanashi-root', 'shijima-root', 'moso-root', 'shinan-root', 'hajime-root', 'kyo-root'];
     const isOpen = () => !!document.querySelector('#sheet-root .sheet-wrap:not(.closing)') || K.overlayOpen();
 
     // ---- 戻る ----

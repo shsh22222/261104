@@ -106,7 +106,7 @@
     };
     K.isNewcomer = () => {
       const S = K.state(); const len = x => (Array.isArray(x) ? x.length : 0);
-      return !S.scripts.length && !len((S.nagame || {}).sessions) && !len((S.shinan || {}).sessions) && !len((S.moso || {}).kaze) && !len((S.fuku || {}).goods) && !len((S.fuku || {}).finds) && (S.xp || 0) < 15;
+      return !S.scripts.length && !len((S.nagame || {}).sessions) && !len((S.shinan || {}).sessions) && !len((S.moso || {}).kaze) && !len((S.fuku || {}).goods) && !len((S.fuku || {}).finds) && (S.xp || 0) < 15 && !((S.kyo || {}).n > 1);
     };
     K.hajimeCard = () => {
       if (!K.isNewcomer()) return '';
